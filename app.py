@@ -19,7 +19,37 @@ T={
 if 'lang' not in st.session_state: st.session_state.lang='FR'
 st.session_state.lang=st.selectbox('Langue / Language',['FR','EN'],index=0 if st.session_state.lang=='FR' else 1)
 t=T[st.session_state.lang]
-st.markdown('''<style>@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700;800&family=Manrope:wght@700;800&display=swap');.stApp{background:#f5f7fb}.block-container{max-width:1180px;padding-top:1rem}.brand{font-family:Manrope,sans-serif;font-weight:800;font-size:1.7rem;color:#102a43}.brand span{color:#d5a33c}.hero{border-radius:22px;padding:48px 38px;color:white;background:linear-gradient(110deg,rgba(8,29,48,.96),rgba(16,54,78,.76)),url('https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1800&q=85') center/cover;margin:15px 0}.hero h1{font-family:Manrope,sans-serif;color:white;font-size:clamp(2rem,5vw,3.7rem);line-height:1.05}.hero p{color:#edf4f8;max-width:650px}.section{font-family:Manrope,sans-serif;font-size:1.55rem;font-weight:800;color:#102a43}.ad{background:white;border:1px dashed #bac5d0;border-radius:14px;padding:18px;text-align:center;min-height:105px}div[data-testid=stForm]{background:white;border:1px solid #e5eaf0;border-radius:16px;padding:18px}.stButton>button{border-radius:10px;font-weight:700}</style>''',unsafe_allow_html=True)
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap');
+:root { color-scheme: light; }
+html, body, [class*="css"] { font-family: "DM Sans", sans-serif; }
+.stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] { background: #f5f7fb !important; color: #172b3a !important; }
+[data-testid="stHeader"] { background: rgba(245,247,251,.96) !important; }
+.block-container { max-width: 1180px; padding-top: 1.2rem; padding-bottom: 2.5rem; }
+.brand { font-family: Manrope,sans-serif; font-weight: 800; font-size: 1.7rem; color: #102a43 !important; }
+.brand span { color: #c38b22 !important; }
+.hero { border-radius: 22px; padding: 48px 38px; color: #fff !important; background: linear-gradient(110deg,rgba(8,29,48,.96),rgba(16,54,78,.78)),url('https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1800&q=85') center/cover; margin: 15px 0; box-shadow: 0 12px 35px rgba(16,42,67,.12); }
+.hero h1 { font-family: Manrope,sans-serif; color: #fff !important; font-size: clamp(2rem,5vw,3.7rem); line-height: 1.05; }
+.hero p { color: #edf4f8 !important; max-width: 650px; }
+.section { font-family: Manrope,sans-serif; font-size: 1.55rem; font-weight: 800; color: #102a43 !important; }
+.ad { background: #fff !important; color: #172b3a !important; border: 1px dashed #bac5d0; border-radius: 14px; padding: 18px; text-align: center; min-height: 105px; }
+div[data-testid="stForm"], div[data-testid="stVerticalBlockBorderWrapper"] { background: #fff !important; border: 1px solid #e3e9ef !important; border-radius: 16px !important; }
+div[data-testid="stForm"] { padding: 18px !important; }
+div[data-testid="stWidgetLabel"] p, label, .stMarkdown, [data-testid="stCaptionContainer"] { color: #263b4b; }
+input, textarea, [data-baseweb="select"] > div, [data-baseweb="input"] > div { background: #fff !important; color: #172b3a !important; border-color: #cbd5df !important; }
+input::placeholder, textarea::placeholder { color: #8292a0 !important; }
+[data-baseweb="select"] * { color: #172b3a !important; }
+.stButton > button, .stLinkButton > a { border-radius: 10px !important; font-weight: 700 !important; }
+.stButton > button[kind="primary"], .stLinkButton > a { background: #123b56 !important; color: #fff !important; border: 1px solid #123b56 !important; }
+.stButton > button[kind="secondary"] { background: #fff !important; color: #123b56 !important; border: 1px solid #c7d2dc !important; }
+[data-testid="stAlert"], [data-testid="stMetric"], [data-testid="stExpander"] { border-radius: 12px; }
+hr { border-color: #e1e7ed !important; }
+@media (prefers-color-scheme: dark) {
+ .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] { background: #f5f7fb !important; color: #172b3a !important; }
+}
+</style>
+""", unsafe_allow_html=True)
 st.markdown('<div class="brand">Envoyer<span>Something</span> ✈</div>',unsafe_allow_html=True)
 def dest(v): return t['gabon'] if v=='LBV' else t['sa']
 def wa(phone,msg): return 'https://wa.me/'+''.join(ch for ch in str(phone) if ch.isdigit())+'?text='+quote(msg)
