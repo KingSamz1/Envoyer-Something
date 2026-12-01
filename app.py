@@ -10,7 +10,7 @@ SUPABASE_KEY=st.secrets.get('SUPABASE_SECRET_KEY', st.secrets.get('SUPABASE_KEY'
 BUCKET=st.secrets.get('SUPABASE_BUCKET','envoyersomething-parcel-photos')
 SUPPORT='27718726504'
 if not SUPABASE_URL or not SUPABASE_KEY:
-    st.error('Configure SUPABASE_URL and SUPABASE_KEY in Streamlit secrets.')
+    st.error('Configure SUPABASE_URL and SUPABASE_SECRET_KEY in Streamlit secrets.')
     st.stop()
 sb=create_client(SUPABASE_URL,SUPABASE_KEY)
 T={
