@@ -6,8 +6,8 @@ import streamlit.components.v1 as components
 
 st.set_page_config(page_title='EnvoyerSomething', page_icon='✈️', layout='wide')
 SUPABASE_URL=st.secrets.get('SUPABASE_URL','')
-SUPABASE_KEY=st.secrets.get('SUPABASE_KEY','')
-BUCKET=st.secrets.get('SUPABASE_BUCKET','parcel-photos')
+SUPABASE_KEY=st.secrets.get('SUPABASE_SECRET_KEY', st.secrets.get('SUPABASE_KEY',''))
+BUCKET=st.secrets.get('SUPABASE_BUCKET','envoyersomething-parcel-photos')
 SUPPORT='27718726504'
 if not SUPABASE_URL or not SUPABASE_KEY:
     st.error('Configure SUPABASE_URL and SUPABASE_KEY in Streamlit secrets.')
@@ -35,8 +35,8 @@ def upload_photo(f):
 def cleanup():
     try:
         today=date.today().isoformat()
-        sb.table('parcel_listings').delete().lt('expires_on',today).execute()
-        sb.table('traveller_listings').delete().lt('expires_on',today).execute()
+        sb.table('envoyersomething_parcels').delete().lt('expires_on',today).execute()
+        sb.table('envoyersomething_travellers').delete().lt('expires_on',today).execute()
     except Exception: pass
 cleanup()
 keys=['home','sender','carrier','find_carrier','find_parcel','how','ads']
@@ -78,7 +78,7 @@ elif p=='sender':
             elif any(date.fromisoformat(x)<date.today() for x in dates):st.error('Choisissez des dates futures / Choose future dates.')
             else:
                 try:
-                    result=sb.table('parcel_listings').insert({'name':name.strip(),'phone':phone.strip(),'weight_kg':weight,'recipient_name':recipient.strip(),'recipient_phone':recipient_phone.strip(),'destination':destination,'preferred_dates':dates,'photo_url':upload_photo(photo),'description':description.strip(),'offer_per_kg':offer if offer>0 else None,'currency':currency,'expires_on':max(dates),'status':'active'}).execute()
+                    result=sb.table('envoyersomething_parcels').insert({'name':name.strip(),'phone':phone.strip(),'weight_kg':weight,'recipient_name':recipient.strip(),'recipient_phone':recipient_phone.strip(),'destination':destination,'preferred_dates':dates,'photo_url':upload_photo(photo),'description':description.strip(),'offer_per_kg':offer if offer>0 else None,'currency':currency,'expires_on':max(dates),'status':'active'}).execute()
                     st.success(t['success']);st.info('Listing reference: '+str(result.data[0]['id']))
                 except Exception as e:st.error(str(e))
 elif p=='carrier':
@@ -96,7 +96,7 @@ elif p=='carrier':
             elif travel_date<date.today():st.error('Choose a future date.')
             else:
                 try:
-                    result=sb.table('traveller_listings').insert({'name':name.strip(),'phone':phone.strip(),'capacity_kg':capacity,'destination':destination,'travel_date':travel_date.isoformat(),'travel_time':travel_time.strftime('%H:%M') if travel_time else None,'rate_per_kg':rate,'currency':currency,'expires_on':travel_date.isoformat(),'status':'active'}).execute()
+                    result=sb.table('envoyersomething_travellers').insert({'name':name.strip(),'phone':phone.strip(),'capacity_kg':capacity,'destination':destination,'travel_date':travel_date.isoformat(),'travel_time':travel_time.strftime('%H:%M') if travel_time else None,'rate_per_kg':rate,'currency':currency,'expires_on':travel_date.isoformat(),'status':'active'}).execute()
                     st.success(t['success']);st.info('Listing reference: '+str(result.data[0]['id']))
                 except Exception as e:st.error(str(e))
 elif p=='find_carrier':
@@ -107,7 +107,7 @@ elif p=='find_carrier':
         dates={x.isoformat() for x in ds if x}
         if not dates:st.warning(t['dates'])
         else:
-            rows=[r for r in active('traveller_listings') if r['destination']==destination and float(r['capacity_kg'])>=kg and r['travel_date'] in dates]
+            rows=[r for r in active('envoyersomething_travellers') if r['destination']==destination and float(r['capacity_kg'])>=kg and r['travel_date'] in dates]
             st.markdown(f'### {t["matches"]} ({len(rows)})')
             if not rows:st.info(t['none'])
             for r in rows:
@@ -121,7 +121,7 @@ elif p=='find_parcel':
         dates={x.isoformat() for x in ds if x}
         if not dates:st.warning(t['dates'])
         else:
-            rows=[r for r in active('parcel_listings') if r['destination']==destination and float(r['weight_kg'])<=capacity and dates.intersection(r.get('preferred_dates') or [])]
+            rows=[r for r in active('envoyersomething_parcels') if r['destination']==destination and float(r['weight_kg'])<=capacity and dates.intersection(r.get('preferred_dates') or [])]
             st.markdown(f'### {t["matches"]} ({len(rows)})')
             if not rows:st.info(t['none'])
             for r in rows:
