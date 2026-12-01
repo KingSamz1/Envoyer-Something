@@ -24,9 +24,9 @@ streamlit run app.py
 On Windows use .venv\\Scripts\\activate.
 
 ## Streamlit Cloud
-Deploy with app.py as the entry point and add SUPABASE_URL, SUPABASE_KEY and SUPABASE_BUCKET in app Secrets.
+Deploy with app.py as the entry point and add SUPABASE_URL, SUPABASE_SECRET_KEY and SUPABASE_BUCKET in app Secrets.
 
 ## Security and production readiness
-The MVP uses the Supabase service-role key server-side for writes, uploads and expiry cleanup. Keep it only in Streamlit secrets; never commit secrets.toml or expose the key in browser code. Before a public launch, implement registration/login, user ownership checks, RLS/least privilege, phone verification, spam protection, listing moderation, reporting, privacy/retention policy and secure update/delete flows. Advertiser self-service, campaign scheduling and online payments are not included yet. Users remain responsible for airline rules, lawful contents, customs declarations and delivery/payment arrangements. EnvoyerSomething facilitates introductions and does not guarantee transport, delivery, customs clearance or payment.
+The Streamlit app runs server-side and expects SUPABASE_SECRET_KEY (prefer a Supabase sb_secret_... key; a legacy service_role key also works). Store it only in Streamlit Secrets. Never commit secrets.toml or expose this key in browser code. The app's RLS-enabled EnvoyerSomething tables have no anonymous policies; this privileged backend key is therefore required for the current no-login MVP. Before a public launch, implement registration/login, user ownership checks, RLS/least privilege, phone verification, spam protection, listing moderation, reporting, privacy/retention policy and secure update/delete flows. Advertiser self-service, campaign scheduling and online payments are not included yet. Users remain responsible for airline rules, lawful contents, customs declarations and delivery/payment arrangements. EnvoyerSomething facilitates introductions and does not guarantee transport, delivery, customs clearance or payment.
 
 Developed by BILIWAKA MarketSpace.
