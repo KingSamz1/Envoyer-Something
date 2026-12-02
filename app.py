@@ -4,169 +4,312 @@ from datetime import date, datetime
 from urllib.parse import quote
 import streamlit.components.v1 as components
 
-st.set_page_config(page_title='EnvoyerSomething', page_icon='✈️', layout='wide')
-SUPABASE_URL=st.secrets.get('SUPABASE_URL','')
-SUPABASE_KEY=st.secrets.get('SUPABASE_SECRET_KEY', st.secrets.get('SUPABASE_KEY',''))
-BUCKET=st.secrets.get('SUPABASE_BUCKET','envoyersomething-parcel-photos')
-SUPPORT='27718726504'
+st.set_page_config(page_title="EnvoyerSomething", page_icon="✈️", layout="wide")
+SUPABASE_URL = st.secrets.get("SUPABASE_URL", "")
+SUPABASE_KEY = st.secrets.get("SUPABASE_SECRET_KEY", st.secrets.get("SUPABASE_KEY", ""))
+BUCKET = st.secrets.get("SUPABASE_BUCKET", "envoyersomething-parcel-photos")
+SUPPORT = "27718726504"
+
 if not SUPABASE_URL or not SUPABASE_KEY:
-    st.error('Configure SUPABASE_URL and SUPABASE_SECRET_KEY in Streamlit secrets.')
+    st.error("Configure SUPABASE_URL and SUPABASE_SECRET_KEY in Streamlit secrets.")
     st.stop()
-sb=create_client(SUPABASE_URL,SUPABASE_KEY)
-T={
-'FR':{'home':'Accueil','sender':'Publier un colis','carrier':'Publier un voyage','find_carrier':'Trouver un voyageur','find_parcel':'Trouver un colis','how':'Comment ça marche','ads':'Publicité','hero':'Votre colis trouve son voyage.','sub':'Connectez-vous avec des voyageurs qui disposent d’espace dans leurs bagages. Publiez, recherchez et échangez directement.','send':'J’ai un colis à envoyer','travel':'Je voyage et j’ai de la place','name':'Nom complet','phone':'WhatsApp (avec indicatif pays)','weight':'Poids du colis (kg)','recipient':'Nom du destinataire','recipient_phone':'WhatsApp du destinataire','destination':'Destination','dates':'Dates d’envoi souhaitées (jusqu’à 3)','description':'Description du contenu','photo':'Photo du colis (facultatif)','offer':'Votre proposition par kg (facultatif)','currency':'Devise','capacity':'Capacité maximale disponible (kg)','travel_date':'Date du voyage','travel_time':'Heure de départ (facultatif)','rate':'Tarif souhaité par kg','publish':'Publier mon annonce','consent':'J’accepte que mes coordonnées soient visibles aux utilisateurs intéressés.','required':'Veuillez compléter les champs obligatoires et accepter l’affichage de vos coordonnées.','success':'Votre annonce a été publiée.','search':'Rechercher les correspondances','parcel_kg':'Poids du colis recherché (kg)','min_capacity':'Capacité minimale recherchée (kg)','matches':'Correspondances disponibles','none':'Aucune correspondance active trouvée.','contact':'Contacter sur WhatsApp','available':'Capacité disponible','price':'Tarif par kg','ad_title':'Faites connaître votre entreprise','ad_sub':'Six espaces publicitaires sont disponibles sur EnvoyerSomething.','book':'Réserver un espace publicitaire','safety':'Sécurité : vérifiez l’identité de l’autre partie, le contenu du colis et les règles douanières avant tout accord. EnvoyerSomething ne garantit ni le transport ni le paiement.','support':'Contacter le support','footer':'Développé par BILIWAKA MarketSpace','gabon':'Libreville, Gabon','sa':'Afrique du Sud','steps':['Publiez votre colis ou votre voyage.','Recherchez par destination, poids et date.','Consultez les annonces et contactez l’autre partie sur WhatsApp.','Convenez ensemble du prix, de la remise et de la livraison.']},
-'EN':{'home':'Home','sender':'List a parcel','carrier':'List a trip','find_carrier':'Find a traveller','find_parcel':'Find a parcel','how':'How it works','ads':'Advertising','hero':'Every parcel finds its journey.','sub':'Connect with travellers who have spare luggage capacity. List, search and communicate directly.','send':'I have a parcel to send','travel':'I am travelling with spare space','name':'Full name','phone':'WhatsApp (include country code)','weight':'Parcel weight (kg)','recipient':'Recipient full name','recipient_phone':'Recipient WhatsApp','destination':'Destination','dates':'Preferred sending dates (up to 3)','description':'Parcel contents description','photo':'Parcel photo (optional)','offer':'Your offer per kg (optional)','currency':'Currency','capacity':'Maximum available capacity (kg)','travel_date':'Travel date','travel_time':'Departure time (optional)','rate':'Your requested rate per kg','publish':'Publish my listing','consent':'I agree that my contact details may be visible to interested users.','required':'Complete the required fields and accept contact-detail visibility.','success':'Your listing has been published.','search':'Find matches','parcel_kg':'Parcel weight needed (kg)','min_capacity':'Minimum capacity needed (kg)','matches':'Available matches','none':'No active matches found.','contact':'Contact on WhatsApp','available':'Available capacity','price':'Rate per kg','ad_title':'Put your business in the spotlight','ad_sub':'Six advertising spaces are available on EnvoyerSomething.','book':'Book an advertising space','safety':'Safety: verify identity, parcel contents and customs requirements before any agreement. EnvoyerSomething does not guarantee transport or payment.','support':'Contact support','footer':'Developed by BILIWAKA MarketSpace','gabon':'Libreville, Gabon','sa':'South Africa','steps':['Publish your parcel or your trip.','Search by destination, weight and date.','Review listings and contact the other party on WhatsApp.','Agree together on price, handover and delivery.']}}
-if 'lang' not in st.session_state: st.session_state.lang='FR'
-st.session_state.lang=st.selectbox('Langue / Language',['FR','EN'],index=0 if st.session_state.lang=='FR' else 1)
-t=T[st.session_state.lang]
+sb = create_client(SUPABASE_URL, SUPABASE_KEY)
+
+COUNTRIES = {
+    "GA": {"fr": "Gabon", "en": "Gabon", "flag": "🇬🇦", "currency": "XAF", "cities": ["Libreville", "Port-Gentil", "Franceville", "Other"]},
+    "ZA": {"fr": "Afrique du Sud", "en": "South Africa", "flag": "🇿🇦", "currency": "ZAR", "cities": ["Johannesburg", "Cape Town", "Durban", "Pretoria", "Other"]},
+    "FR": {"fr": "France", "en": "France", "flag": "🇫🇷", "currency": "EUR", "cities": ["Paris", "Lyon", "Marseille", "Bordeaux", "Toulouse", "Nice", "Other"]},
+}
+# Four launch routes. The platform schema supports all three countries for later expansion.
+ACTIVE_ROUTES = [("FR", "GA"), ("GA", "FR"), ("GA", "ZA"), ("ZA", "GA")]
+
+T = {
+"FR": {
+"home":"Accueil","sender":"Publier un colis","carrier":"Publier un voyage","find_carrier":"Trouver un voyageur","find_parcel":"Trouver un colis","how":"Comment ça marche","ads":"Publicité",
+"hero":"Votre colis trouve son voyage.","sub":"Une plateforme qui met en relation les expéditeurs et les voyageurs entre le Gabon, la France et l’Afrique du Sud.",
+"send":"J’ai un colis à envoyer","travel":"Je voyage et j’ai des kilos disponibles","name":"Nom complet","phone":"WhatsApp (avec indicatif pays)","weight":"Poids du colis (kg)","recipient":"Nom du destinataire","recipient_phone":"WhatsApp du destinataire",
+"origin":"Pays de départ","origin_city":"Ville de départ","destination":"Pays de destination","destination_city":"Ville de destination","dates":"Dates d’envoi souhaitées (jusqu’à 3)","description":"Description du contenu","photo":"Photo du colis (facultatif)","offer":"Votre proposition par kg (facultatif)","currency":"Devise",
+"capacity":"Capacité maximale disponible (kg)","travel_date":"Date du voyage","travel_time":"Heure de départ (facultatif)","rate":"Tarif souhaité par kg","publish":"Publier mon annonce","consent":"J’accepte que mes coordonnées soient visibles aux utilisateurs intéressés.",
+"required":"Veuillez compléter les champs obligatoires et accepter l’affichage de vos coordonnées.","success":"Votre annonce a été publiée.","search":"Rechercher les correspondances","parcel_kg":"Poids du colis recherché (kg)","min_capacity":"Capacité minimale recherchée (kg)","matches":"Correspondances disponibles","none":"Aucune correspondance active trouvée.","contact":"Contacter sur WhatsApp","available":"Capacité disponible","price":"Tarif par kg",
+"ad_title":"Faites connaître votre entreprise","ad_sub":"Six espaces publicitaires sont disponibles sur EnvoyerSomething.","book":"Réserver un espace publicitaire","safety":"Sécurité : vérifiez l’identité de l’autre partie, le contenu du colis et les règles douanières avant tout accord. Les articles interdits ou réglementés ne doivent pas être transportés sans autorisation.",
+"support":"Contacter le support","footer":"Développé par BILIWAKA MarketSpace","steps":["Publiez votre colis ou votre voyage.","Recherchez par trajet, poids et date.","Consultez les annonces et contactez l’autre partie sur WhatsApp.","Convenez ensemble du prix, de la remise et de la livraison."],
+"from":"De","to":"À","select_dates":"Sélectionnez au moins une date future.","custom_city":"Précisez la ville","route_error":"Ce trajet n’est pas encore activé.","parcel":"Colis","traveller":"Voyageur","listing_currency":"Devise du pays de départ"
+},
+"EN": {
+"home":"Home","sender":"List a parcel","carrier":"List a trip","find_carrier":"Find a traveller","find_parcel":"Find a parcel","how":"How it works","ads":"Advertising",
+"hero":"Every parcel finds its journey.","sub":"A platform connecting parcel senders and travellers between Gabon, France and South Africa.",
+"send":"I have a parcel to send","travel":"I am travelling with spare kilos","name":"Full name","phone":"WhatsApp (include country code)","weight":"Parcel weight (kg)","recipient":"Recipient full name","recipient_phone":"Recipient WhatsApp",
+"origin":"Departure country","origin_city":"Departure city","destination":"Destination country","destination_city":"Destination city","dates":"Preferred sending dates (up to 3)","description":"Parcel contents description","photo":"Parcel photo (optional)","offer":"Your offer per kg (optional)","currency":"Currency",
+"capacity":"Maximum available capacity (kg)","travel_date":"Travel date","travel_time":"Departure time (optional)","rate":"Your requested rate per kg","publish":"Publish my listing","consent":"I agree that my contact details may be visible to interested users.",
+"required":"Complete the required fields and accept contact-detail visibility.","success":"Your listing has been published.","search":"Find matches","parcel_kg":"Parcel weight needed (kg)","min_capacity":"Minimum capacity needed (kg)","matches":"Available matches","none":"No active matches found.","contact":"Contact on WhatsApp","available":"Available capacity","price":"Rate per kg",
+"ad_title":"Put your business in the spotlight","ad_sub":"Six advertising spaces are available on EnvoyerSomething.","book":"Book an advertising space","safety":"Safety: verify identity, parcel contents and customs requirements before any agreement. Do not carry prohibited or restricted items without the required authorisations.",
+"support":"Contact support","footer":"Developed by BILIWAKA MarketSpace","steps":["Publish your parcel or your trip.","Search by route, weight and date.","Review listings and contact the other party on WhatsApp.","Agree together on price, handover and delivery."],
+"from":"From","to":"To","select_dates":"Select at least one future date.","custom_city":"Specify the city","route_error":"This route is not active yet.","parcel":"Parcel","traveller":"Traveller","listing_currency":"Currency of departure country"
+}}
+if "lang" not in st.session_state:
+    st.session_state.lang = "FR"
+st.session_state.lang = st.selectbox("Langue / Language", ["FR", "EN"], index=0 if st.session_state.lang == "FR" else 1)
+lang = st.session_state.lang
+t = T[lang]
+
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap');
 :root { color-scheme: light; }
 html, body, [class*="css"] { font-family: "DM Sans", sans-serif; }
-.stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] { background: #f5f7fb !important; color: #172b3a !important; }
-[data-testid="stHeader"] { background: rgba(245,247,251,.96) !important; }
-.block-container { max-width: 1180px; padding-top: 1.2rem; padding-bottom: 2.5rem; }
-.brand { font-family: Manrope,sans-serif; font-weight: 800; font-size: 1.7rem; color: #102a43 !important; }
-.brand span { color: #c38b22 !important; }
-.hero { border-radius: 22px; padding: 48px 38px; color: #fff !important; background: linear-gradient(110deg,rgba(8,29,48,.96),rgba(16,54,78,.78)),url('https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1800&q=85') center/cover; margin: 15px 0; box-shadow: 0 12px 35px rgba(16,42,67,.12); }
-.hero h1 { font-family: Manrope,sans-serif; color: #fff !important; font-size: clamp(2rem,5vw,3.7rem); line-height: 1.05; }
-.hero p { color: #edf4f8 !important; max-width: 650px; }
-.section { font-family: Manrope,sans-serif; font-size: 1.55rem; font-weight: 800; color: #102a43 !important; }
-.ad { background: #fff !important; color: #172b3a !important; border: 1px dashed #bac5d0; border-radius: 14px; padding: 18px; text-align: center; min-height: 105px; }
-div[data-testid="stForm"], div[data-testid="stVerticalBlockBorderWrapper"] { background: #fff !important; border: 1px solid #e3e9ef !important; border-radius: 16px !important; }
-div[data-testid="stForm"] { padding: 18px !important; }
-div[data-testid="stWidgetLabel"] p, label, .stMarkdown, [data-testid="stCaptionContainer"] { color: #263b4b; }
-input, textarea, [data-baseweb="select"] > div, [data-baseweb="input"] > div { background: #fff !important; color: #172b3a !important; border-color: #cbd5df !important; }
-input::placeholder, textarea::placeholder { color: #8292a0 !important; }
-[data-baseweb="select"] * { color: #172b3a !important; }
-.stButton > button, .stLinkButton > a { border-radius: 10px !important; font-weight: 700 !important; }
-.stButton > button[kind="primary"], .stLinkButton > a { background: #123b56 !important; color: #fff !important; border: 1px solid #123b56 !important; }
-.stButton > button[kind="secondary"] { background: #fff !important; color: #123b56 !important; border: 1px solid #c7d2dc !important; }
-[data-testid="stAlert"], [data-testid="stMetric"], [data-testid="stExpander"] { border-radius: 12px; }
-hr { border-color: #e1e7ed !important; }
-@media (prefers-color-scheme: dark) {
- .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] { background: #f5f7fb !important; color: #172b3a !important; }
-}
+.stApp,[data-testid="stAppViewContainer"],[data-testid="stHeader"] {background:#f5f7fb!important;color:#172b3a!important}
+.block-container {max-width:1180px;padding-top:1.2rem;padding-bottom:2.5rem}
+.brand {font-family:Manrope,sans-serif;font-weight:800;font-size:1.7rem;color:#102a43!important}
+.brand span {color:#ef6b25!important}
+.hero {border-radius:22px;padding:42px 36px;color:#fff!important;background:linear-gradient(110deg,rgba(8,29,48,.94),rgba(16,54,78,.72)),url('https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1800&q=85') center/cover;margin:15px 0;box-shadow:0 12px 35px rgba(16,42,67,.12)}
+.hero h1 {font-family:Manrope,sans-serif;color:#fff!important;font-size:clamp(2rem,5vw,3.5rem);line-height:1.05}
+.hero p {color:#edf4f8!important;max-width:720px}
+.section {font-family:Manrope,sans-serif;font-size:1.55rem;font-weight:800;color:#102a43!important}
+.ad {background:#fff!important;color:#172b3a!important;border:1px dashed #bac5d0;border-radius:14px;padding:18px;text-align:center;min-height:105px}
+div[data-testid="stForm"],div[data-testid="stVerticalBlockBorderWrapper"] {background:#fff!important;border:1px solid #e3e9ef!important;border-radius:16px!important}
+div[data-testid="stForm"] {padding:18px!important}
+.stButton>button,.stLinkButton>a {border-radius:10px!important;font-weight:700!important}
+.stButton>button[kind="primary"],.stLinkButton>a {background:#123b56!important;color:#fff!important;border:1px solid #123b56!important}
+.stButton>button[kind="secondary"] {background:#fff!important;color:#123b56!important;border:1px solid #c7d2dc!important}
 </style>
 """, unsafe_allow_html=True)
-st.markdown('<div class="brand">Envoyer<span>Something</span> ✈</div>',unsafe_allow_html=True)
-def dest(v): return t['gabon'] if v=='LBV' else t['sa']
-def wa(phone,msg): return 'https://wa.me/'+''.join(ch for ch in str(phone) if ch.isdigit())+'?text='+quote(msg)
-def active(table): return sb.table(table).select('*').eq('status','active').gte('expires_on',date.today().isoformat()).order('created_at',desc=True).execute().data or []
-def valid_phone(p): return len(''.join(ch for ch in p if ch.isdigit()))>=9
-def upload_photo(f):
-    if f is None:return None
-    ext=f.name.rsplit('.',1)[-1].lower()
-    if ext not in ['jpg','jpeg','png','webp']:raise ValueError('Unsupported image type')
-    path='parcels/'+datetime.utcnow().strftime('%Y%m%d%H%M%S%f')+'.'+ext
-    sb.storage.from_(BUCKET).upload(path,f.getvalue(),{'content-type':f.type,'upsert':'false'})
-    return sb.storage.from_(BUCKET).get_public_url(path)
+st.markdown('<div class="brand">Envoyer<span>Something</span> ✈</div>', unsafe_allow_html=True)
+
+def country_name(code):
+    return COUNTRIES[code]["fr" if lang == "FR" else "en"]
+
+def flag(code):
+    return COUNTRIES[code]["flag"]
+
+def currency_for(origin):
+    return COUNTRIES[origin]["currency"]
+
+def format_currency(code, amount):
+    symbols = {"EUR":"€","XAF":"FCFA","ZAR":"R"}
+    return f"{amount:,.2f} {symbols.get(code, code)}"
+
+def wa(phone, message):
+    return "https://wa.me/" + "".join(ch for ch in str(phone) if ch.isdigit()) + "?text=" + quote(message)
+
+def active(table):
+    return sb.table(table).select("*").eq("status","active").gte("expires_on",date.today().isoformat()).order("created_at",desc=True).execute().data or []
+
+def valid_phone(value):
+    return len("".join(ch for ch in value if ch.isdigit())) >= 9
+
+def city_selector(country_code, label, key):
+    cities = COUNTRIES[country_code]["cities"]
+    city = st.selectbox(label, cities, key=key)
+    if city == "Other":
+        city = st.text_input(t["custom_city"], key=key+"_custom")
+    return city
+
+def select_route(prefix):
+    c1,c2 = st.columns(2)
+    with c1:
+        origin = st.selectbox(t["origin"], ["GA","ZA","FR"], format_func=lambda x:f'{flag(x)} {country_name(x)}', key=prefix+"_origin")
+    with c2:
+        available_destinations = [x for x in ["GA","ZA","FR"] if x != origin]
+        destination = st.selectbox(t["destination"], available_destinations, format_func=lambda x:f'{flag(x)} {country_name(x)}', key=prefix+"_destination")
+    c3,c4 = st.columns(2)
+    with c3: origin_city = city_selector(origin,t["origin_city"],prefix+"_origin_city")
+    with c4: destination_city = city_selector(destination,t["destination_city"],prefix+"_destination_city")
+    return origin,destination,origin_city,destination_city
+
+def route_active(origin,destination):
+    return (origin,destination) in ACTIVE_ROUTES
+
 def cleanup():
     try:
-        today=date.today().isoformat()
-        sb.table('envoyersomething_parcels').delete().lt('expires_on',today).execute()
-        sb.table('envoyersomething_travellers').delete().lt('expires_on',today).execute()
-    except Exception: pass
+        today = date.today().isoformat()
+        sb.table("envoyersomething_parcels").delete().lt("expires_on",today).execute()
+        sb.table("envoyersomething_travellers").delete().lt("expires_on",today).execute()
+    except Exception:
+        pass
 cleanup()
-keys=['home','sender','carrier','find_carrier','find_parcel','how','ads']
-if 'page' not in st.session_state:st.session_state.page='home'
-nav=st.columns(7)
-for col,k in zip(nav,keys):
+
+keys = ["home","sender","carrier","find_carrier","find_parcel","how","ads"]
+if "page" not in st.session_state:
+    st.session_state.page = "home"
+nav = st.columns(7)
+for col,key in zip(nav,keys):
     with col:
-        if st.button(t[k],key='nav_'+k,use_container_width=True,type='primary' if st.session_state.page==k else 'secondary'):
-            st.session_state.page=k;st.rerun()
-p=st.session_state.page
-if p=='home':
-    st.markdown(f'<div class="hero"><small style="color:#f2c66d;font-weight:800;letter-spacing:2px">GABON 🇬🇦 &nbsp; ⇄ &nbsp; SOUTH AFRICA 🇿🇦</small><h1>{t["hero"]}</h1><p>{t["sub"]}</p></div>',unsafe_allow_html=True)
+        if st.button(t[key],key="nav_"+key,use_container_width=True,type="primary" if st.session_state.page==key else "secondary"):
+            st.session_state.page=key
+            st.rerun()
+page = st.session_state.page
+
+if page == "home":
+    st.markdown(f'<div class="hero"><small style="color:#f2c66d;font-weight:800;letter-spacing:2px">🇬🇦 GABON &nbsp; ⇄ &nbsp; 🇫🇷 FRANCE &nbsp; ⇄ &nbsp; 🇿🇦 SOUTH AFRICA</small><h1>{t["hero"]}</h1><p>{t["sub"]}</p></div>',unsafe_allow_html=True)
     a,b=st.columns(2)
     with a:
-        if st.button('📦 '+t['send'],use_container_width=True,type='primary'):st.session_state.page='sender';st.rerun()
+        if st.button("📦 "+t["send"],use_container_width=True,type="primary"):st.session_state.page="sender";st.rerun()
     with b:
-        if st.button('✈️ '+t['travel'],use_container_width=True):st.session_state.page='carrier';st.rerun()
-    components.html('''<div style="height:145px;overflow:hidden;border-radius:16px;color:white"><div style="display:flex;width:300%;height:100%;animation:slide 15s infinite"><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#102a43,#1d5873);box-sizing:border-box"><b style="color:#f2c66d">ESPACE PUBLICITAIRE 01</b><h2>Faites connaître votre entreprise</h2><p>Atteignez les communautés Gabon–Afrique du Sud.</p></div><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#183b56,#946c2d);box-sizing:border-box"><b style="color:#ffe0a0">ADVERTISING SPACE 02</b><h2>Your service. Our community.</h2><p>Promote your offers to a connected audience.</p></div><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#102a43,#315c52);box-sizing:border-box"><b style="color:#f2c66d">SIX SPACES AVAILABLE</b><h2>Réservez votre visibilité</h2><p>Book a promotional space on EnvoyerSomething.</p></div></div></div><style>@keyframes slide{0%,28%{transform:translateX(0)}33%,61%{transform:translateX(-33.333%)}66%,94%{transform:translateX(-66.666%)}100%{transform:translateX(0)}}</style>''',height=155)
+        if st.button("✈️ "+t["travel"],use_container_width=True):st.session_state.page="carrier";st.rerun()
+    components.html("""<div style="height:145px;overflow:hidden;border-radius:16px;color:white"><div style="display:flex;width:300%;height:100%;animation:slide 15s infinite"><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#102a43,#1d5873);box-sizing:border-box"><b style="color:#f2c66d">🇬🇦 GABON ⇄ 🇿🇦 SOUTH AFRICA</b><h2 style="color:white">Faites voyager vos colis</h2><p>Connectez-vous avec des voyageurs disponibles.</p></div><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#183b56,#946c2d);box-sizing:border-box"><b style="color:#ffe0a0">🇫🇷 FRANCE ⇄ 🇬🇦 GABON</b><h2 style="color:white">France et Gabon, plus proches</h2><p>Publiez un colis ou proposez vos kilos disponibles.</p></div><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#102a43,#315c52);box-sizing:border-box"><b style="color:#f2c66d">SIX ESPACES PUBLICITAIRES</b><h2 style="color:white">Réservez votre visibilité</h2><p>Promouvez votre entreprise sur EnvoyerSomething.</p></div></div></div><style>@keyframes slide{0%,28%{transform:translateX(0)}33%,61%{transform:translateX(-33.333%)}66%,94%{transform:translateX(-66.666%)}100%{transform:translateX(0)}}</style>""",height=155)
     st.markdown(f'<div class="section">{t["ad_title"]}</div><p>{t["ad_sub"]}</p>',unsafe_allow_html=True)
-    cs=st.columns(3)
+    cols=st.columns(3)
     for i in range(1,7):
-        with cs[(i-1)%3]:st.markdown(f'<div class="ad"><b>ESPACE PUBLICITAIRE {i:02d}</b><p style="color:#718096">Votre annonce ici</p></div>',unsafe_allow_html=True)
-    st.warning(t['safety'])
-elif p=='sender':
+        with cols[(i-1)%3]:
+            st.markdown(f'<div class="ad"><b>ESPACE PUBLICITAIRE {i:02d}</b><p style="color:#718096">Votre annonce ici</p></div>',unsafe_allow_html=True)
+    st.warning(t["safety"])
+
+elif page == "sender":
     st.markdown(f'<div class="section">{t["sender"]}</div>',unsafe_allow_html=True)
-    with st.form('parcel_form',clear_on_submit=True):
-        c1,c2=st.columns(2)
-        with c1:
-            name=st.text_input(t['name']);phone=st.text_input(t['phone'],placeholder='+241... / +27...');weight=st.number_input(t['weight'],min_value=.1,step=.5);recipient=st.text_input(t['recipient']);recipient_phone=st.text_input(t['recipient_phone'])
-        with c2:
-            destination=st.selectbox(t['destination'],['LBV','SA'],format_func=dest);d1=st.date_input(t['dates']+' 1',value=None);d2=st.date_input(t['dates']+' 2',value=None);d3=st.date_input(t['dates']+' 3',value=None);photo=st.file_uploader(t['photo'],type=['jpg','jpeg','png','webp'])
-        description=st.text_area(t['description']);x,y=st.columns(2)
-        with x:offer=st.number_input(t['offer'],min_value=0.0,step=10.0)
-        with y:currency=st.selectbox(t['currency'],['ZAR','XAF'])
-        consent=st.checkbox(t['consent']);submit=st.form_submit_button(t['publish'],use_container_width=True,type='primary')
+    with st.form("parcel_form",clear_on_submit=True):
+        name=st.text_input(t["name"])
+        phone=st.text_input(t["phone"],placeholder="+241... / +33... / +27...")
+        origin,destination,origin_city,destination_city=select_route("parcel")
+        weight=st.number_input(t["weight"],min_value=.1,step=.5)
+        recipient=st.text_input(t["recipient"])
+        recipient_phone=st.text_input(t["recipient_phone"])
+        dates=[st.date_input(t["dates"]+" 1",value=None),st.date_input(t["dates"]+" 2",value=None),st.date_input(t["dates"]+" 3",value=None)]
+        photo=st.file_uploader(t["photo"],type=["jpg","jpeg","png","webp"])
+        description=st.text_area(t["description"])
+        offer=st.number_input(t["offer"],min_value=0.0,step=1.0)
+        currency=currency_for(origin)
+        st.info(t["listing_currency"]+": "+currency)
+        consent=st.checkbox(t["consent"])
+        submit=st.form_submit_button(t["publish"],use_container_width=True,type="primary")
         if submit:
-            dates=sorted(set(d.isoformat() for d in [d1,d2,d3] if d))
-            if not all([name.strip(),valid_phone(phone),recipient.strip(),valid_phone(recipient_phone),description.strip(),dates,consent]):st.error(t['required'])
-            elif any(date.fromisoformat(x)<date.today() for x in dates):st.error('Choisissez des dates futures / Choose future dates.')
+            preferred_dates=sorted(set(d.isoformat() for d in dates if d))
+            if not all([name.strip(),valid_phone(phone),recipient.strip(),valid_phone(recipient_phone),description.strip(),preferred_dates,consent,origin_city,destination_city]):
+                st.error(t["required"])
+            elif any(date.fromisoformat(d)<date.today() for d in preferred_dates):
+                st.error(t["select_dates"])
+            elif not route_active(origin,destination):
+                st.error(t["route_error"])
             else:
                 try:
-                    result=sb.table('envoyersomething_parcels').insert({'name':name.strip(),'phone':phone.strip(),'weight_kg':weight,'recipient_name':recipient.strip(),'recipient_phone':recipient_phone.strip(),'destination':destination,'preferred_dates':dates,'photo_url':upload_photo(photo),'description':description.strip(),'offer_per_kg':offer if offer>0 else None,'currency':currency,'expires_on':max(dates),'status':'active'}).execute()
-                    st.success(t['success']);st.info('Listing reference: '+str(result.data[0]['id']))
-                except Exception as e:st.error(str(e))
-elif p=='carrier':
+                    photo_url=None
+                    if photo:
+                        ext=photo.name.rsplit(".",1)[-1].lower()
+                        path="parcels/"+datetime.utcnow().strftime("%Y%m%d%H%M%S%f")+"."+ext
+                        sb.storage.from_(BUCKET).upload(path,photo.getvalue(),{"content-type":photo.type,"upsert":"false"})
+                        photo_url=sb.storage.from_(BUCKET).get_public_url(path)
+                    result=sb.table("envoyersomething_parcels").insert({
+                        "name":name.strip(),"phone":phone.strip(),"weight_kg":weight,"recipient_name":recipient.strip(),
+                        "recipient_phone":recipient_phone.strip(),"destination":destination,"origin_country":origin,"origin_city":origin_city.strip(),
+                        "destination_country":destination,"destination_city":destination_city.strip(),"preferred_dates":preferred_dates,
+                        "photo_url":photo_url,"description":description.strip(),"offer_per_kg":offer if offer>0 else None,
+                        "currency":currency,"expires_on":max(preferred_dates),"status":"active"
+                    }).execute()
+                    st.success(t["success"])
+                    st.info("Listing reference: "+str(result.data[0]["id"]))
+                except Exception as e:
+                    st.error("Could not publish: "+str(e))
+
+elif page == "carrier":
     st.markdown(f'<div class="section">{t["carrier"]}</div>',unsafe_allow_html=True)
-    with st.form('traveller_form',clear_on_submit=True):
-        c1,c2=st.columns(2)
-        with c1:name=st.text_input(t['name']);phone=st.text_input(t['phone'],placeholder='+241... / +27...');capacity=st.number_input(t['capacity'],min_value=.1,step=.5)
-        with c2:destination=st.selectbox(t['destination'],['LBV','SA'],format_func=dest);travel_date=st.date_input(t['travel_date'],min_value=date.today());travel_time=st.time_input(t['travel_time'],value=None)
-        c3,c4=st.columns(2)
-        with c3:rate=st.number_input(t['rate'],min_value=0.0,step=10.0)
-        with c4:currency=st.selectbox(t['currency'],['ZAR','XAF'])
-        consent=st.checkbox(t['consent']);submit=st.form_submit_button(t['publish'],use_container_width=True,type='primary')
+    with st.form("traveller_form",clear_on_submit=True):
+        name=st.text_input(t["name"])
+        phone=st.text_input(t["phone"],placeholder="+241... / +33... / +27...")
+        origin,destination,origin_city,destination_city=select_route("traveller")
+        capacity=st.number_input(t["capacity"],min_value=.1,step=.5)
+        travel_date=st.date_input(t["travel_date"],min_value=date.today())
+        travel_time=st.time_input(t["travel_time"],value=None)
+        rate=st.number_input(t["rate"],min_value=0.0,step=1.0)
+        currency=currency_for(origin)
+        st.info(t["listing_currency"]+": "+currency)
+        consent=st.checkbox(t["consent"])
+        submit=st.form_submit_button(t["publish"],use_container_width=True,type="primary")
         if submit:
-            if not name.strip() or not valid_phone(phone) or rate<=0 or not consent:st.error(t['required'])
-            elif travel_date<date.today():st.error('Choose a future date.')
+            if not all([name.strip(),valid_phone(phone),capacity>0,rate>0,consent,origin_city,destination_city]):
+                st.error(t["required"])
+            elif travel_date<date.today():
+                st.error(t["select_dates"])
+            elif not route_active(origin,destination):
+                st.error(t["route_error"])
             else:
                 try:
-                    result=sb.table('envoyersomething_travellers').insert({'name':name.strip(),'phone':phone.strip(),'capacity_kg':capacity,'destination':destination,'travel_date':travel_date.isoformat(),'travel_time':travel_time.strftime('%H:%M') if travel_time else None,'rate_per_kg':rate,'currency':currency,'expires_on':travel_date.isoformat(),'status':'active'}).execute()
-                    st.success(t['success']);st.info('Listing reference: '+str(result.data[0]['id']))
-                except Exception as e:st.error(str(e))
-elif p=='find_carrier':
+                    result=sb.table("envoyersomething_travellers").insert({
+                        "name":name.strip(),"phone":phone.strip(),"capacity_kg":capacity,"destination":destination,
+                        "origin_country":origin,"origin_city":origin_city.strip(),"destination_country":destination,
+                        "destination_city":destination_city.strip(),"travel_date":travel_date.isoformat(),
+                        "travel_time":travel_time.strftime("%H:%M") if travel_time else None,"rate_per_kg":rate,
+                        "currency":currency,"expires_on":travel_date.isoformat(),"status":"active"
+                    }).execute()
+                    st.success(t["success"])
+                    st.info("Listing reference: "+str(result.data[0]["id"]))
+                except Exception as e:
+                    st.error("Could not publish: "+str(e))
+
+elif page == "find_carrier":
     st.markdown(f'<div class="section">{t["find_carrier"]}</div>',unsafe_allow_html=True)
-    with st.form('search_travellers'):
-        destination=st.radio(t['destination'],['LBV','SA'],format_func=dest,horizontal=True);kg=st.number_input(t['parcel_kg'],min_value=.1,step=.5);ds=[st.date_input('Date 1',value=None),st.date_input('Date 2',value=None),st.date_input('Date 3',value=None)];go=st.form_submit_button(t['search'],type='primary',use_container_width=True)
+    with st.form("search_travellers"):
+        origin,destination,origin_city,destination_city=select_route("find_carrier")
+        kg=st.number_input(t["parcel_kg"],min_value=.1,step=.5)
+        dates=[st.date_input("Date 1",value=None),st.date_input("Date 2",value=None),st.date_input("Date 3",value=None)]
+        go=st.form_submit_button(t["search"],type="primary",use_container_width=True)
     if go:
-        dates={x.isoformat() for x in ds if x}
-        if not dates:st.warning(t['dates'])
+        search_dates={d.isoformat() for d in dates if d}
+        if not search_dates:
+            st.warning(t["select_dates"])
+        elif not route_active(origin,destination):
+            st.warning(t["route_error"])
         else:
-            rows=[r for r in active('envoyersomething_travellers') if r['destination']==destination and float(r['capacity_kg'])>=kg and r['travel_date'] in dates]
+            rows=[r for r in active("envoyersomething_travellers")
+                  if r.get("origin_country")==origin and r.get("destination_country")==destination
+                  and float(r["capacity_kg"])>=kg and r["travel_date"] in search_dates
+                  and (not origin_city or r.get("origin_city")==origin_city)
+                  and (not destination_city or r.get("destination_city")==destination_city)]
             st.markdown(f'### {t["matches"]} ({len(rows)})')
-            if not rows:st.info(t['none'])
+            if not rows:st.info(t["none"])
             for r in rows:
                 with st.container(border=True):
-                    st.subheader('✈️ '+r['name']);st.write(dest(r['destination']),r['travel_date'],r.get('travel_time') or '');st.write(t['available']+': '+str(r['capacity_kg'])+' kg');st.write(t['price']+f': {r["rate_per_kg"]} {r["currency"]}/kg');st.link_button(t['contact'],wa(r['phone'],'Hello, I saw your traveller listing on EnvoyerSomething and would like to discuss a parcel.'))
-elif p=='find_parcel':
+                    st.subheader("✈️ "+r["name"])
+                    st.write(f'{flag(origin)} {r.get("origin_city")} → {flag(destination)} {r.get("destination_city")}')
+                    st.write(r["travel_date"],r.get("travel_time") or "")
+                    st.write(t["available"]+": "+str(r["capacity_kg"])+" kg")
+                    st.write(t["price"]+": "+format_currency(r["currency"],float(r["rate_per_kg"]))+"/kg")
+                    st.link_button(t["contact"],wa(r["phone"],"Bonjour, j'ai vu votre annonce sur EnvoyerSomething et souhaite discuter d'un colis."))
+
+elif page == "find_parcel":
     st.markdown(f'<div class="section">{t["find_parcel"]}</div>',unsafe_allow_html=True)
-    with st.form('search_parcels'):
-        destination=st.radio(t['destination'],['LBV','SA'],format_func=dest,horizontal=True);capacity=st.number_input(t['min_capacity'],min_value=.1,step=.5);ds=[st.date_input('Date 1',value=None),st.date_input('Date 2',value=None),st.date_input('Date 3',value=None)];go=st.form_submit_button(t['search'],type='primary',use_container_width=True)
+    with st.form("search_parcels"):
+        origin,destination,origin_city,destination_city=select_route("find_parcel")
+        capacity=st.number_input(t["min_capacity"],min_value=.1,step=.5)
+        dates=[st.date_input("Date 1",value=None),st.date_input("Date 2",value=None),st.date_input("Date 3",value=None)]
+        go=st.form_submit_button(t["search"],type="primary",use_container_width=True)
     if go:
-        dates={x.isoformat() for x in ds if x}
-        if not dates:st.warning(t['dates'])
+        search_dates={d.isoformat() for d in dates if d}
+        if not search_dates:
+            st.warning(t["select_dates"])
+        elif not route_active(origin,destination):
+            st.warning(t["route_error"])
         else:
-            rows=[r for r in active('envoyersomething_parcels') if r['destination']==destination and float(r['weight_kg'])<=capacity and dates.intersection(r.get('preferred_dates') or [])]
+            rows=[r for r in active("envoyersomething_parcels")
+                  if r.get("origin_country")==origin and r.get("destination_country")==destination
+                  and float(r["weight_kg"])<=capacity
+                  and search_dates.intersection(r.get("preferred_dates") or [])
+                  and (not origin_city or r.get("origin_city")==origin_city)
+                  and (not destination_city or r.get("destination_city")==destination_city)]
             st.markdown(f'### {t["matches"]} ({len(rows)})')
-            if not rows:st.info(t['none'])
+            if not rows:st.info(t["none"])
             for r in rows:
                 with st.container(border=True):
-                    st.subheader('📦 '+r['name']);st.write(dest(r['destination']),t['weight']+f': {r["weight_kg"]} kg');st.write(t['dates']+': '+', '.join(r['preferred_dates']));st.write(t['description']+': '+r['description'])
-                    if r.get('photo_url'):st.image(r['photo_url'],width=220)
-                    st.write(t['recipient']+': '+r['recipient_name']+' · '+r['recipient_phone']);st.link_button(t['contact'],wa(r['phone'],'Hello, I saw your parcel listing on EnvoyerSomething and would like to discuss carrying it.'))
-elif p=='how':
+                    st.subheader("📦 "+r["name"])
+                    st.write(f'{flag(origin)} {r.get("origin_city")} → {flag(destination)} {r.get("destination_city")}')
+                    st.write(t["weight"]+": "+str(r["weight_kg"])+" kg")
+                    st.write(t["dates"]+": "+", ".join(r["preferred_dates"]))
+                    st.write(t["description"]+": "+r["description"])
+                    if r.get("photo_url"):st.image(r["photo_url"],width=220)
+                    st.write(t["recipient"]+": "+r["recipient_name"]+" · "+r["recipient_phone"])
+                    if r.get("offer_per_kg"):st.write(t["offer"]+": "+format_currency(r["currency"],float(r["offer_per_kg"]))+"/kg")
+                    st.link_button(t["contact"],wa(r["phone"],"Bonjour, j'ai vu votre colis sur EnvoyerSomething et souhaite discuter du transport."))
+
+elif page == "how":
     st.markdown(f'<div class="section">{t["how"]}</div>',unsafe_allow_html=True)
-    for i,s in enumerate(t['steps'],1):st.markdown(f'**{i}.** {s}')
-    st.warning(t['safety'])
-elif p=='ads':
+    for i,step in enumerate(t["steps"],1):st.markdown(f"**{i}.** {step}")
+    st.warning(t["safety"])
+elif page == "ads":
     st.markdown(f'<div class="section">{t["ad_title"]}</div><p>{t["ad_sub"]}</p>',unsafe_allow_html=True)
-    cs=st.columns(3)
+    cols=st.columns(3)
     for i in range(1,7):
-        with cs[(i-1)%3]:st.markdown(f'<div class="ad"><b>ESPACE {i:02d}</b><p>Emplacement disponible</p></div>',unsafe_allow_html=True)
-    st.link_button(t['book'],wa(SUPPORT,'Hello, I would like to book an advertising space on EnvoyerSomething.'),use_container_width=True)
-st.markdown('---');st.caption(f'© {date.today().year} EnvoyerSomething · {t["footer"]}');st.caption(t['safety']);st.link_button('💬 '+t['support'],wa(SUPPORT,'Hello, I need EnvoyerSomething support.'))
+        with cols[(i-1)%3]:st.markdown(f'<div class="ad"><b>ESPACE {i:02d}</b><p>Emplacement disponible</p></div>',unsafe_allow_html=True)
+    st.link_button(t["book"],wa(SUPPORT,"Bonjour, je souhaite réserver un espace publicitaire sur EnvoyerSomething."),use_container_width=True)
+
+st.markdown("---")
+st.caption(f'© {date.today().year} EnvoyerSomething · {t["footer"]}')
+st.caption(t["safety"])
+st.link_button("💬 "+t["support"],wa(SUPPORT,"Bonjour, j'ai besoin de l'assistance EnvoyerSomething."))
