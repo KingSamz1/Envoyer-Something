@@ -276,7 +276,7 @@ elif page == "find_carrier":
 
     origin,destination,origin_city,destination_city=select_route("find_carrier")
     kg=st.number_input(t["parcel_kg"],min_value=.1,step=.5)
-    dates=[st.date_input("Date 1",value=None),st.date_input("Date 2",value=None),st.date_input("Date 3",value=None)]
+    dates=[st.date_input("Date 1 (required)",value=None),st.date_input("Date 2 (optional)",value=None),st.date_input("Date 3 (optional)",value=None)]
     go=st.button(t["search"],type="primary",use_container_width=True)
     if go:
         search_dates={d.isoformat() for d in dates if d}
@@ -306,7 +306,7 @@ elif page == "find_parcel":
 
     origin,destination,origin_city,destination_city=select_route("find_parcel")
     capacity=st.number_input(t["min_capacity"],min_value=.1,step=.5)
-    dates=[st.date_input("Date 1",value=None),st.date_input("Date 2",value=None),st.date_input("Date 3",value=None)]
+    dates=[st.date_input("Date 1 (required)",value=None),st.date_input("Date 2 (optional)",value=None),st.date_input("Date 3 (optional)",value=None)]
     go=st.button(t["search"],type="primary",use_container_width=True)
     if go:
         search_dates={d.isoformat() for d in dates if d}
