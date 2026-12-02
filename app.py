@@ -65,7 +65,7 @@ html,body,[class*="css"]{font-family:"DM Sans",sans-serif}
 .hero h1{color:#fff!important;font-size:clamp(2rem,5vw,3.5rem);line-height:1.05}
 .hero p{color:#edf4f8!important;max-width:720px}
 .section{font-size:1.55rem;font-weight:800;color:var(--text-color)!important}
-.ad{background:var(--secondary-background-color)!important;color:var(--text-color)!important;border:1px solid color-mix(in srgb,var(--text-color) 35%,transparent)!important;border-radius:14px;padding:18px;text-align:center;min-height:105px;margin:0 0 14px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.ad{background:var(--secondary-background-color)!important;color:var(--text-color)!important;border:2px solid #89939e!important;border-radius:14px;padding:18px;text-align:center;min-height:105px;margin:0 0 14px;box-shadow:inset 0 0 0 1px rgba(127,140,155,.18),0 2px 8px rgba(0,0,0,.08)}
 .ad b{color:var(--text-color)!important}
 .ad p{color:var(--text-color)!important;opacity:.78}
 div[data-testid="stForm"],div[data-testid="stVerticalBlockBorderWrapper"]{background:var(--secondary-background-color)!important;color:var(--text-color)!important;border:1px solid color-mix(in srgb,var(--text-color) 18%,transparent)!important;border-radius:16px!important}
@@ -73,8 +73,9 @@ div[data-testid="stForm"]{padding:18px!important}
 [data-testid="stWidgetLabel"] p,[data-testid="stMarkdownContainer"] p,[data-testid="stMarkdownContainer"] li,[data-testid="stText"],[data-testid="stCaptionContainer"],label{color:var(--text-color)!important}
 input,textarea,[data-baseweb="select"]>div,[data-baseweb="input"]>div{color:var(--text-color)!important;background:var(--secondary-background-color)!important}
 .stButton>button,.stLinkButton>a{border-radius:10px!important;font-weight:700!important}
-div[data-testid="stHorizontalBlock"] .stButton>button{border:1px solid color-mix(in srgb,var(--text-color) 28%,transparent)!important;min-height:42px}
-div[data-testid="stHorizontalBlock"] .stButton>button[kind="primary"]{border-color:#d89a12!important;box-shadow:inset 0 -2px 0 #d89a12}
+.nav-divider{height:38px;width:2px;background:#89939e;border-radius:2px;margin:2px auto 0;opacity:.9}
+.nav-button .stButton>button{border:1px solid #89939e!important;min-height:42px;border-radius:9px!important}
+.nav-button .stButton>button[kind="primary"]{border-color:#d89a12!important;box-shadow:inset 0 -2px 0 #d89a12}
 .stButton>button[kind="primary"],.stLinkButton>a{background:#123b56!important;color:#fff!important;border:1px solid #123b56!important}
 .stButton>button[kind="secondary"]{background:var(--secondary-background-color)!important;color:var(--text-color)!important;border:1px solid color-mix(in srgb,var(--text-color) 30%,transparent)!important}
 [data-testid="stSelectbox"]{overflow:visible!important;margin-bottom:8px}[data-testid="stSelectbox"] [data-baseweb="select"]{min-height:48px;height:48px;overflow:visible!important}
@@ -144,23 +145,32 @@ cleanup()
 keys = ["home","sender","carrier","find_carrier","find_parcel","how","ads"]
 if "page" not in st.session_state:
     st.session_state.page = "home"
-nav = st.columns(7)
-for col,key in zip(nav,keys):
-    with col:
+nav_layout = []
+for i in range(len(keys)):
+    nav_layout.append(1)
+    if i < len(keys)-1:
+        nav_layout.append(0.035)
+nav = st.columns(nav_layout)
+for i,key in enumerate(keys):
+    with nav[i*2]:
+        st.markdown('<div class="nav-button">',unsafe_allow_html=True)
         if st.button(t[key],key="nav_"+key,use_container_width=True,type="primary" if st.session_state.page==key else "secondary"):
             st.session_state.page=key
             st.rerun()
+    if i < len(keys)-1:
+        with nav[i*2+1]:
+            st.markdown('<div class="nav-divider"></div>',unsafe_allow_html=True)
 page = st.session_state.page
 
 if page == "home":
 
-    st.markdown(f'<div class="hero"><small style="color:#f2c66d;font-weight:800;letter-spacing:2px">🇫🇷 FRANCE ⇄ 🇬🇦 GABON &nbsp; | &nbsp; 🇬🇦 GABON ⇄ 🇫🇷 FRANCE &nbsp; | &nbsp; 🇬🇦 GABON ⇄ 🇿🇦 SOUTH AFRICA &nbsp; | &nbsp; 🇿🇦 SOUTH AFRICA → 🇬🇦 GABON</small><h1>{t["hero"]}</h1><p>{t["sub"]}</p></div>',unsafe_allow_html=True)
+    st.markdown(f'<div class="hero"><small style="color:#f2c66d;font-weight:800;letter-spacing:2px">🇬🇦 GABON ⇄ 🇫🇷 FRANCE &nbsp; | &nbsp; 🇬🇦 GABON ⇄ 🇿🇦 SOUTH AFRICA</small><h1>{t["hero"]}</h1><p>{t["sub"]}</p></div>',unsafe_allow_html=True)
     a,b=st.columns(2)
     with a:
         if st.button("📦 "+t["send"],use_container_width=True,type="primary"):st.session_state.page="sender";st.rerun()
     with b:
         if st.button("✈️ "+t["travel"],use_container_width=True):st.session_state.page="carrier";st.rerun()
-    components.html("""<div style="height:145px;overflow:hidden;border-radius:16px;color:white"><div style="display:flex;width:300%;height:100%;animation:slide 15s infinite"><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#102a43,#1d5873);box-sizing:border-box"><b style="color:#f2c66d">🇿🇦 AFRIQUE DU SUD ⇄ 🇬🇦 GABON</b><h2 style="color:white">Envoyez vos colis au Gabon</h2><p>Trouvez des voyageurs au départ de l’Afrique du Sud.</p></div><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#183b56,#946c2d);box-sizing:border-box"><b style="color:#ffe0a0">🇫🇷 FRANCE ⇄ 🇬🇦 GABON</b><h2 style="color:white">France et Gabon, plus proches</h2><p>Publiez un colis ou proposez vos kilos disponibles.</p></div><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#102a43,#315c52);box-sizing:border-box"><b style="color:#f2c66d">SIX ESPACES PUBLICITAIRES</b><h2 style="color:white">Réservez votre visibilité</h2><p>Promouvez votre entreprise sur EnvoyerSomething.</p></div></div></div><style>@keyframes slide{0%,28%{transform:translateX(0)}33%,61%{transform:translateX(-33.333%)}66%,94%{transform:translateX(-66.666%)}100%{transform:translateX(0)}}</style>""",height=155)
+    components.html("""<div style="height:145px;overflow:hidden;border-radius:16px;color:white"><div style="display:flex;width:300%;height:100%;animation:slide 15s infinite"><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#102a43,#1d5873);box-sizing:border-box"><b style="color:#f2c66d">🇬🇦 GABON ⇄ 🇿🇦 AFRIQUE DU SUD</b><h2 style="color:white">Envoyez vos colis au Gabon</h2><p>Trouvez des voyageurs au départ de l’Afrique du Sud.</p></div><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#183b56,#946c2d);box-sizing:border-box"><b style="color:#ffe0a0">🇬🇦 GABON ⇄ 🇫🇷 FRANCE</b><h2 style="color:white">France et Gabon, plus proches</h2><p>Publiez un colis ou proposez vos kilos disponibles.</p></div><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#102a43,#315c52);box-sizing:border-box"><b style="color:#f2c66d">SIX ESPACES PUBLICITAIRES</b><h2 style="color:white">Réservez votre visibilité</h2><p>Promouvez votre entreprise sur EnvoyerSomething.</p></div></div></div><style>@keyframes slide{0%,28%{transform:translateX(0)}33%,61%{transform:translateX(-33.333%)}66%,94%{transform:translateX(-66.666%)}100%{transform:translateX(0)}}</style>""",height=155)
     st.markdown(f'<div class="section">{t["ad_title"]}</div><p>{t["ad_sub"]}</p>',unsafe_allow_html=True)
     cols=st.columns(3)
     for i in range(1,7):
