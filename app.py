@@ -20,8 +20,8 @@ COUNTRIES = {
     "ZA": {"fr": "Afrique du Sud", "en": "South Africa", "flag": "🇿🇦", "currency": "ZAR", "cities": ["Johannesburg", "Cape Town", "Durban", "Pretoria", "Other"]},
     "FR": {"fr": "France", "en": "France", "flag": "🇫🇷", "currency": "EUR", "cities": ["Paris", "Lyon", "Marseille", "Bordeaux", "Toulouse", "Nice", "Other"]},
 }
-# Active launch routes: France → Gabon and South Africa → Gabon only.
-ACTIVE_ROUTES = [("FR", "GA"), ("ZA", "GA")]
+# Four independent active routes. Each arrow is a separate direction.
+ACTIVE_ROUTES = [("FR", "GA"), ("GA", "FR"), ("GA", "ZA"), ("ZA", "GA")]
 
 T = {
 "FR": {
@@ -141,7 +141,16 @@ for col,key in zip(nav,keys):
 page = st.session_state.page
 
 if page == "home":
-    st.markdown(f'<div class="hero"><small style="color:#f2c66d;font-weight:800;letter-spacing:2px">🇫🇷 FRANCE &nbsp; → &nbsp; 🇬🇦 GABON &nbsp; · &nbsp; 🇿🇦 SOUTH AFRICA &nbsp; → &nbsp; 🇬🇦 GABON</small><h1>{t["hero"]}</h1><p>{t["sub"]}</p></div>',unsafe_allow_html=True)
+    st.markdown("""
+    <div style="background:#fff;border:1px solid #dce4ec;border-radius:14px;padding:16px 20px;margin:12px 0 18px">
+      <div style="font-weight:800;color:#102a43;margin-bottom:10px">TRAJETS DISPONIBLES / AVAILABLE ROUTES</div>
+      <div style="padding:10px 4px;border-bottom:1px solid #dce4ec">🇫🇷 France <span style="color:#ef6b25;font-weight:800">→</span> 🇬🇦 Gabon <span style="float:right;font-weight:700">EUR (€)</span></div>
+      <div style="padding:10px 4px;border-bottom:1px solid #dce4ec">🇬🇦 Gabon <span style="color:#ef6b25;font-weight:800">→</span> 🇫🇷 France <span style="float:right;font-weight:700">XAF (FCFA)</span></div>
+      <div style="padding:10px 4px;border-bottom:1px solid #dce4ec">🇬🇦 Gabon <span style="color:#ef6b25;font-weight:800">→</span> 🇿🇦 South Africa <span style="float:right;font-weight:700">XAF (FCFA)</span></div>
+      <div style="padding:10px 4px">🇿🇦 South Africa <span style="color:#ef6b25;font-weight:800">→</span> 🇬🇦 Gabon <span style="float:right;font-weight:700">ZAR (R)</span></div>
+    </div>
+    """, unsafe_allow_html=True)
+    st.markdown(f'<div class="hero"><small style="color:#f2c66d;font-weight:800;letter-spacing:2px">🇫🇷 FRANCE → 🇬🇦 GABON &nbsp; | &nbsp; 🇬🇦 GABON → 🇫🇷 FRANCE &nbsp; | &nbsp; 🇬🇦 GABON → 🇿🇦 SOUTH AFRICA &nbsp; | &nbsp; 🇿🇦 SOUTH AFRICA → 🇬🇦 GABON</small><h1>{t["hero"]}</h1><p>{t["sub"]}</p></div>',unsafe_allow_html=True)
     a,b=st.columns(2)
     with a:
         if st.button("📦 "+t["send"],use_container_width=True,type="primary"):st.session_state.page="sender";st.rerun()
