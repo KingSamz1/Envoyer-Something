@@ -73,8 +73,8 @@ input,textarea,[data-baseweb="select"]>div,[data-baseweb="input"]>div{color:var(
 .stButton>button,.stLinkButton>a{border-radius:10px!important;font-weight:700!important}
 .stButton>button[kind="primary"],.stLinkButton>a{background:#123b56!important;color:#fff!important;border:1px solid #123b56!important}
 .stButton>button[kind="secondary"]{background:var(--secondary-background-color)!important;color:var(--text-color)!important;border:1px solid color-mix(in srgb,var(--text-color) 30%,transparent)!important}
-[data-testid="stSelectbox"] [data-baseweb="select"]{min-height:44px}
-[data-testid="stSelectbox"] [data-baseweb="select"]>div{min-height:44px;align-items:center}
+[data-testid="stSelectbox"]{overflow:visible!important;margin-bottom:8px}[data-testid="stSelectbox"] [data-baseweb="select"]{min-height:48px;height:48px;overflow:visible!important}
+[data-testid="stSelectbox"] [data-baseweb="select"]>div{min-height:48px;height:48px;align-items:center;padding:2px 10px;box-sizing:border-box}
 [data-testid="stSelectbox"] [data-baseweb="select"] input{color:var(--text-color)!important}
 [data-testid="stSelectbox"] [data-baseweb="select"] svg{fill:var(--text-color)!important}
 [data-testid="stAlert"]{border-radius:12px}
