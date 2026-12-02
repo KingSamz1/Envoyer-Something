@@ -74,8 +74,8 @@ div[data-testid="stForm"]{padding:18px!important}
 input,textarea,[data-baseweb="select"]>div,[data-baseweb="input"]>div{color:var(--text-color)!important;background:var(--secondary-background-color)!important}
 .stButton>button,.stLinkButton>a{border-radius:10px!important;font-weight:700!important}
 .nav-divider{height:38px;width:2px;background:#89939e;border-radius:2px;margin:2px auto 0;opacity:.9}
-.nav-button .stButton>button{border:1px solid #89939e!important;min-height:42px;border-radius:9px!important}
-.nav-button .stButton>button[kind="primary"]{border-color:#d89a12!important;box-shadow:inset 0 -2px 0 #d89a12}
+.stButton>button{border:1px solid #89939e!important;min-height:42px;border-radius:9px!important}
+.stButton>button[kind="primary"]{border-color:#d89a12!important;box-shadow:inset 0 -2px 0 #d89a12}
 .stButton>button[kind="primary"],.stLinkButton>a{background:#123b56!important;color:#fff!important;border:1px solid #123b56!important}
 .stButton>button[kind="secondary"]{background:var(--secondary-background-color)!important;color:var(--text-color)!important;border:1px solid color-mix(in srgb,var(--text-color) 30%,transparent)!important}
 [data-testid="stSelectbox"]{overflow:visible!important;margin-bottom:8px}[data-testid="stSelectbox"] [data-baseweb="select"]{min-height:48px;height:48px;overflow:visible!important}
@@ -153,7 +153,6 @@ for i in range(len(keys)):
 nav = st.columns(nav_layout)
 for i,key in enumerate(keys):
     with nav[i*2]:
-        st.markdown('<div class="nav-button">',unsafe_allow_html=True)
         if st.button(t[key],key="nav_"+key,use_container_width=True,type="primary" if st.session_state.page==key else "secondary"):
             st.session_state.page=key
             st.rerun()
