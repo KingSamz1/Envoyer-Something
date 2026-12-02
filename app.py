@@ -60,17 +60,21 @@ html,body,[class*="css"]{font-family:"DM Sans",sans-serif}
 [data-testid="stHeader"]{background:transparent!important}
 .brand{font-weight:800;font-size:clamp(1.35rem,3vw,2rem);color:var(--text-color)!important;margin:2px 0 14px}
 .brand span{color:#d89a12!important}
+[data-testid="stImage"]{margin:2px 0 14px}
 .hero{border-radius:22px;padding:42px 36px;color:#fff!important;background:linear-gradient(110deg,rgba(8,29,48,.94),rgba(16,54,78,.72)),url('https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1800&q=85') center/cover;margin:15px 0}
 .hero h1{color:#fff!important;font-size:clamp(2rem,5vw,3.5rem);line-height:1.05}
 .hero p{color:#edf4f8!important;max-width:720px}
 .section{font-size:1.55rem;font-weight:800;color:var(--text-color)!important}
-.ad{background:var(--secondary-background-color)!important;color:var(--text-color)!important;border:1px dashed color-mix(in srgb,var(--text-color) 28%,transparent);border-radius:14px;padding:18px;text-align:center;min-height:105px}
-.ad p{color:var(--text-color)!important;opacity:.75}
+.ad{background:var(--secondary-background-color)!important;color:var(--text-color)!important;border:1px solid color-mix(in srgb,var(--text-color) 35%,transparent)!important;border-radius:14px;padding:18px;text-align:center;min-height:105px;margin:0 0 14px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.ad b{color:var(--text-color)!important}
+.ad p{color:var(--text-color)!important;opacity:.78}
 div[data-testid="stForm"],div[data-testid="stVerticalBlockBorderWrapper"]{background:var(--secondary-background-color)!important;color:var(--text-color)!important;border:1px solid color-mix(in srgb,var(--text-color) 18%,transparent)!important;border-radius:16px!important}
 div[data-testid="stForm"]{padding:18px!important}
 [data-testid="stWidgetLabel"] p,[data-testid="stMarkdownContainer"] p,[data-testid="stMarkdownContainer"] li,[data-testid="stText"],[data-testid="stCaptionContainer"],label{color:var(--text-color)!important}
 input,textarea,[data-baseweb="select"]>div,[data-baseweb="input"]>div{color:var(--text-color)!important;background:var(--secondary-background-color)!important}
 .stButton>button,.stLinkButton>a{border-radius:10px!important;font-weight:700!important}
+div[data-testid="stHorizontalBlock"] .stButton>button{border:1px solid color-mix(in srgb,var(--text-color) 28%,transparent)!important;min-height:42px}
+div[data-testid="stHorizontalBlock"] .stButton>button[kind="primary"]{border-color:#d89a12!important;box-shadow:inset 0 -2px 0 #d89a12}
 .stButton>button[kind="primary"],.stLinkButton>a{background:#123b56!important;color:#fff!important;border:1px solid #123b56!important}
 .stButton>button[kind="secondary"]{background:var(--secondary-background-color)!important;color:var(--text-color)!important;border:1px solid color-mix(in srgb,var(--text-color) 30%,transparent)!important}
 [data-testid="stSelectbox"]{overflow:visible!important;margin-bottom:8px}[data-testid="stSelectbox"] [data-baseweb="select"]{min-height:48px;height:48px;overflow:visible!important}
@@ -81,7 +85,7 @@ input,textarea,[data-baseweb="select"]>div,[data-baseweb="input"]>div{color:var(
 @media(max-width:640px){.block-container{padding-left:1rem;padding-right:1rem}.hero{padding:28px 20px}}
 </style>
 """, unsafe_allow_html=True)
-st.markdown('<div class="brand">Envoyer<span>Something</span> ✈</div>', unsafe_allow_html=True)
+st.image("assets/logo.webp", width=320)
 
 def country_name(code):
     return COUNTRIES[code]["fr" if lang == "FR" else "en"]
