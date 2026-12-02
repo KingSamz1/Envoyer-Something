@@ -4,8 +4,6 @@ Bilingual French-default / English parcel-to-traveller matching marketplace by B
 
 ## Supported launch routes
 - France → Gabon (EUR)
-- Gabon → France (XAF)
-- Gabon → South Africa (XAF)
 - South Africa → Gabon (ZAR)
 
 South Africa ↔ France is schema-ready but not enabled in the application route list.
@@ -36,7 +34,7 @@ streamlit run app.py
 ```
 
 ## Important operational notes
-- Four routes are enabled at launch. Activate more routes by editing `ACTIVE_ROUTES` in app.py.
+- Two routes are enabled at launch: France → Gabon and South Africa → Gabon. Gabon → France and Gabon → South Africa are not offered.
 - Currency follows the departure country; no currency conversion is applied.
 - Matches are introductions only. Users must agree on handover, delivery and payment and comply with airline, customs and destination-country rules.
 - Before commercial public launch, add identity verification, account ownership, moderation, reporting, privacy retention controls and secure listing management.
