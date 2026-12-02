@@ -1,32 +1,42 @@
 # EnvoyerSomething
 
-Bilingual (French default / English) parcel-to-traveller matching marketplace connecting Gabon and South Africa.
+Bilingual French-default / English parcel-to-traveller matching marketplace by BILIWAKA MarketSpace.
+
+## Supported launch routes
+- France → Gabon (EUR)
+- Gabon → France (XAF)
+- Gabon → South Africa (XAF)
+- South Africa → Gabon (ZAR)
+
+South Africa ↔ France is schema-ready but not enabled in the application route list.
 
 ## Features
-- Streamlit home page with banner, animated promotional carousel and six advertising placeholders.
-- Parcel sender listings: sender and recipient contacts, parcel weight, destination, up to three dates, optional photo, description and optional ZAR/XAF offer per kilogram.
-- Traveller listings: name, WhatsApp, destination, date/time, luggage capacity and price per kilogram.
-- Two-way matching by route, date and weight/capacity; direct WhatsApp contact.
-- Supabase PostgreSQL and Storage integration; expired listings are excluded and cleaned on app startup. Optional daily cleanup via pg_cron is included in schema.sql.
+- Origin and destination country and city selection
+- Currency automatically selected from departure country (EUR / XAF / ZAR)
+- Sender parcel listings and traveller luggage-capacity listings
+- Matching by exact route, city, preferred date and weight/capacity
+- WhatsApp direct contact and parcel image upload
+- French and English interface, six ad spaces and rotating promotional slides
+- Expired listings filtered from searches and removed on app startup; database also has optional scheduled cleanup if configured.
 
-## Setup
-1. Create a Supabase project and run schema.sql in SQL Editor. If pg_cron is unavailable, remove its extension and cron.schedule statements; app-level expiry filtering remains active.
-2. Copy .streamlit/secrets.toml.example to .streamlit/secrets.toml and fill in the Supabase URL and service-role key.
-3. Install and run:
+## Existing Supabase project
+This application uses the existing tables:
+- public.envoyersomething_parcels
+- public.envoyersomething_travellers
 
+A migration named `add_france_and_route_fields_to_envoyersomething` adds origin/destination country and city fields and expands currency values. It preserves existing data. Existing legacy entries have their missing origin/destination inferred from the previous two-country destination code; city values are marked as unspecified where the former app did not capture a city.
+
+## Configure Streamlit
+Set `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (server-side secret/service_role key only), and optionally `SUPABASE_BUCKET` in Streamlit secrets. Never commit secrets to GitHub.
+
+## Local run
 ```bash
-python -m venv .venv
-source .venv/bin/activate
 pip install -r requirements.txt
 streamlit run app.py
 ```
 
-On Windows use .venv\\Scripts\\activate.
-
-## Streamlit Cloud
-Deploy with app.py as the entry point and add SUPABASE_URL, SUPABASE_SECRET_KEY and SUPABASE_BUCKET in app Secrets.
-
-## Security and production readiness
-The Streamlit app runs server-side and expects SUPABASE_SECRET_KEY (prefer a Supabase sb_secret_... key; a legacy service_role key also works). Store it only in Streamlit Secrets. Never commit secrets.toml or expose this key in browser code. The app's RLS-enabled EnvoyerSomething tables have no anonymous policies; this privileged backend key is therefore required for the current no-login MVP. Before a public launch, implement registration/login, user ownership checks, RLS/least privilege, phone verification, spam protection, listing moderation, reporting, privacy/retention policy and secure update/delete flows. Advertiser self-service, campaign scheduling and online payments are not included yet. Users remain responsible for airline rules, lawful contents, customs declarations and delivery/payment arrangements. EnvoyerSomething facilitates introductions and does not guarantee transport, delivery, customs clearance or payment.
-
-Developed by BILIWAKA MarketSpace.
+## Important operational notes
+- Four routes are enabled at launch. Activate more routes by editing `ACTIVE_ROUTES` in app.py.
+- Currency follows the departure country; no currency conversion is applied.
+- Matches are introductions only. Users must agree on handover, delivery and payment and comply with airline, customs and destination-country rules.
+- Before commercial public launch, add identity verification, account ownership, moderation, reporting, privacy retention controls and secure listing management.
