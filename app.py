@@ -27,9 +27,9 @@ T = {
 "FR": {
 "home":"Accueil","sender":"Publier un colis","carrier":"Publier un voyage","find_carrier":"Trouver un voyageur","find_parcel":"Trouver un colis","how":"Comment ça marche","ads":"Publicité",
 "hero":"Votre colis trouve son voyage.","sub":"Une plateforme qui met en relation les expéditeurs et les voyageurs entre le Gabon, la France et l’Afrique du Sud.",
-"send":"J’ai un colis à envoyer","travel":"Je voyage et j’ai des kilos disponibles","name":"Nom complet","phone":"WhatsApp (avec indicatif pays)","weight":"Poids du colis (kg)","recipient":"Nom du destinataire","recipient_phone":"WhatsApp du destinataire",
+"send":"J’ai un colis à envoyer","travel":"Je voyage et j’ai des kilos disponibles","name":"Nom complet","phone":"WhatsApp (avec indicatif pays)","weight":"Poids du colis (kg) — facultatif","recipient":"Nom du destinataire","recipient_phone":"WhatsApp du destinataire",
 "origin":"Pays de départ","origin_city":"Ville de départ","destination":"Pays de destination","destination_city":"Ville de destination","dates":"Dates d’envoi souhaitées (jusqu’à 3)","description":"Description du contenu","photo":"Photo du colis (facultatif)","offer":"Votre proposition par kg (facultatif)","currency":"Devise",
-"capacity":"Capacité maximale disponible (kg)","travel_date":"Date du voyage","travel_time":"Heure de départ (facultatif)","rate":"Tarif souhaité par kg","publish":"Publier mon annonce","consent":"J’accepte que mes coordonnées soient visibles aux utilisateurs intéressés.",
+"capacity":"Capacité maximale disponible (kg) — facultatif","travel_date":"Date du voyage","travel_time":"Heure de départ (facultatif)","rate":"Tarif souhaité par kg — facultatif","publish":"Publier mon annonce","consent":"J’accepte que mes coordonnées soient visibles aux utilisateurs intéressés.",
 "required":"Veuillez compléter les champs obligatoires et accepter l’affichage de vos coordonnées.","success":"Votre annonce a été publiée.","search":"Rechercher les correspondances","parcel_kg":"Poids du colis recherché (kg)","min_capacity":"Capacité minimale recherchée (kg)","matches":"Correspondances disponibles","none":"Aucune correspondance active trouvée.","contact":"Contacter sur WhatsApp","available":"Capacité disponible","price":"Tarif par kg",
 "ad_title":"Faites connaître votre entreprise","ad_sub":"Six espaces publicitaires sont disponibles sur EnvoyerSomething.","book":"Réserver un espace publicitaire","safety":"Sécurité : vérifiez l’identité de l’autre partie, le contenu du colis et les règles douanières avant tout accord. Les articles interdits ou réglementés ne doivent pas être transportés sans autorisation.",
 "support":"Contacter le support","footer":"Développé par BILIWAKA MarketSpace","steps":["Publiez votre colis ou votre voyage.","Recherchez par trajet, poids et date.","Consultez les annonces et contactez l’autre partie sur WhatsApp.","Convenez ensemble du prix, de la remise et de la livraison."],
@@ -38,9 +38,9 @@ T = {
 "EN": {
 "home":"Home","sender":"List a parcel","carrier":"List a trip","find_carrier":"Find a traveller","find_parcel":"Find a parcel","how":"How it works","ads":"Advertising",
 "hero":"Every parcel finds its journey.","sub":"A platform connecting parcel senders and travellers between Gabon, France and South Africa.",
-"send":"I have a parcel to send","travel":"I am travelling with spare kilos","name":"Full name","phone":"WhatsApp (include country code)","weight":"Parcel weight (kg)","recipient":"Recipient full name","recipient_phone":"Recipient WhatsApp",
+"send":"I have a parcel to send","travel":"I am travelling with spare kilos","name":"Full name","phone":"WhatsApp (include country code)","weight":"Parcel weight (kg) — optional","recipient":"Recipient full name","recipient_phone":"Recipient WhatsApp",
 "origin":"Departure country","origin_city":"Departure city","destination":"Destination country","destination_city":"Destination city","dates":"Preferred sending dates (up to 3)","description":"Parcel contents description","photo":"Parcel photo (optional)","offer":"Your offer per kg (optional)","currency":"Currency",
-"capacity":"Maximum available capacity (kg)","travel_date":"Travel date","travel_time":"Departure time (optional)","rate":"Your requested rate per kg","publish":"Publish my listing","consent":"I agree that my contact details may be visible to interested users.",
+"capacity":"Maximum available capacity (kg) — optional","travel_date":"Travel date","travel_time":"Departure time (optional)","rate":"Your requested rate per kg — optional","publish":"Publish my listing","consent":"I agree that my contact details may be visible to interested users.",
 "required":"Complete the required fields and accept contact-detail visibility.","success":"Your listing has been published.","search":"Find matches","parcel_kg":"Parcel weight needed (kg)","min_capacity":"Minimum capacity needed (kg)","matches":"Available matches","none":"No active matches found.","contact":"Contact on WhatsApp","available":"Available capacity","price":"Rate per kg",
 "ad_title":"Put your business in the spotlight","ad_sub":"Six advertising spaces are available on EnvoyerSomething.","book":"Book an advertising space","safety":"Safety: verify identity, parcel contents and customs requirements before any agreement. Do not carry prohibited or restricted items without the required authorisations.",
 "support":"Contact support","footer":"Developed by BILIWAKA MarketSpace","steps":["Publish your parcel or your trip.","Search by route, weight and date.","Review listings and contact the other party on WhatsApp.","Agree together on price, handover and delivery."],
@@ -287,7 +287,7 @@ elif page == "find_carrier":
         else:
             rows=[r for r in active("envoyersomething_travellers")
                   if r.get("origin_country")==origin and r.get("destination_country")==destination
-                  and r.get("capacity_kg") is not None and float(r["capacity_kg"])>=kg and r["travel_date"] in search_dates
+                  and (r.get("capacity_kg") is None or float(r["capacity_kg"])>=kg) and r["travel_date"] in search_dates
                   and (not origin_city or r.get("origin_city")==origin_city)
                   and (not destination_city or r.get("destination_city")==destination_city)]
             st.markdown(f'### {t["matches"]} ({len(rows)})')
