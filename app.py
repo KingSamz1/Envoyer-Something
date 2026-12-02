@@ -20,8 +20,8 @@ COUNTRIES = {
     "ZA": {"fr": "Afrique du Sud", "en": "South Africa", "flag": "🇿🇦", "currency": "ZAR", "cities": ["Johannesburg", "Cape Town", "Durban", "Pretoria", "Other"]},
     "FR": {"fr": "France", "en": "France", "flag": "🇫🇷", "currency": "EUR", "cities": ["Paris", "Lyon", "Marseille", "Bordeaux", "Toulouse", "Nice", "Other"]},
 }
-# Four launch routes. The platform schema supports all three countries for later expansion.
-ACTIVE_ROUTES = [("FR", "GA"), ("GA", "FR"), ("GA", "ZA"), ("ZA", "GA")]
+# Active launch routes: France → Gabon and South Africa → Gabon only.
+ACTIVE_ROUTES = [("FR", "GA"), ("ZA", "GA")]
 
 T = {
 "FR": {
@@ -107,9 +107,10 @@ def city_selector(country_code, label, key):
 def select_route(prefix):
     c1,c2 = st.columns(2)
     with c1:
-        origin = st.selectbox(t["origin"], ["GA","ZA","FR"], format_func=lambda x:f'{flag(x)} {country_name(x)}', key=prefix+"_origin")
+        available_origins = list(dict.fromkeys(route[0] for route in ACTIVE_ROUTES))
+        origin = st.selectbox(t["origin"], available_origins, format_func=lambda x:f'{flag(x)} {country_name(x)}', key=prefix+"_origin")
     with c2:
-        available_destinations = [x for x in ["GA","ZA","FR"] if x != origin]
+        available_destinations = [destination for route_origin, destination in ACTIVE_ROUTES if route_origin == origin]
         destination = st.selectbox(t["destination"], available_destinations, format_func=lambda x:f'{flag(x)} {country_name(x)}', key=prefix+"_destination")
     c3,c4 = st.columns(2)
     with c3: origin_city = city_selector(origin,t["origin_city"],prefix+"_origin_city")
@@ -140,13 +141,13 @@ for col,key in zip(nav,keys):
 page = st.session_state.page
 
 if page == "home":
-    st.markdown(f'<div class="hero"><small style="color:#f2c66d;font-weight:800;letter-spacing:2px">🇬🇦 GABON &nbsp; ⇄ &nbsp; 🇫🇷 FRANCE &nbsp; ⇄ &nbsp; 🇿🇦 SOUTH AFRICA</small><h1>{t["hero"]}</h1><p>{t["sub"]}</p></div>',unsafe_allow_html=True)
+    st.markdown(f'<div class="hero"><small style="color:#f2c66d;font-weight:800;letter-spacing:2px">🇫🇷 FRANCE &nbsp; → &nbsp; 🇬🇦 GABON &nbsp; · &nbsp; 🇿🇦 SOUTH AFRICA &nbsp; → &nbsp; 🇬🇦 GABON</small><h1>{t["hero"]}</h1><p>{t["sub"]}</p></div>',unsafe_allow_html=True)
     a,b=st.columns(2)
     with a:
         if st.button("📦 "+t["send"],use_container_width=True,type="primary"):st.session_state.page="sender";st.rerun()
     with b:
         if st.button("✈️ "+t["travel"],use_container_width=True):st.session_state.page="carrier";st.rerun()
-    components.html("""<div style="height:145px;overflow:hidden;border-radius:16px;color:white"><div style="display:flex;width:300%;height:100%;animation:slide 15s infinite"><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#102a43,#1d5873);box-sizing:border-box"><b style="color:#f2c66d">🇬🇦 GABON ⇄ 🇿🇦 SOUTH AFRICA</b><h2 style="color:white">Faites voyager vos colis</h2><p>Connectez-vous avec des voyageurs disponibles.</p></div><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#183b56,#946c2d);box-sizing:border-box"><b style="color:#ffe0a0">🇫🇷 FRANCE ⇄ 🇬🇦 GABON</b><h2 style="color:white">France et Gabon, plus proches</h2><p>Publiez un colis ou proposez vos kilos disponibles.</p></div><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#102a43,#315c52);box-sizing:border-box"><b style="color:#f2c66d">SIX ESPACES PUBLICITAIRES</b><h2 style="color:white">Réservez votre visibilité</h2><p>Promouvez votre entreprise sur EnvoyerSomething.</p></div></div></div><style>@keyframes slide{0%,28%{transform:translateX(0)}33%,61%{transform:translateX(-33.333%)}66%,94%{transform:translateX(-66.666%)}100%{transform:translateX(0)}}</style>""",height=155)
+    components.html("""<div style="height:145px;overflow:hidden;border-radius:16px;color:white"><div style="display:flex;width:300%;height:100%;animation:slide 15s infinite"><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#102a43,#1d5873);box-sizing:border-box"><b style="color:#f2c66d">🇿🇦 AFRIQUE DU SUD → 🇬🇦 GABON</b><h2 style="color:white">Envoyez vos colis au Gabon</h2><p>Trouvez des voyageurs au départ de l’Afrique du Sud.</p></div><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#183b56,#946c2d);box-sizing:border-box"><b style="color:#ffe0a0">🇫🇷 FRANCE → 🇬🇦 GABON</b><h2 style="color:white">France et Gabon, plus proches</h2><p>Publiez un colis ou proposez vos kilos disponibles.</p></div><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#102a43,#315c52);box-sizing:border-box"><b style="color:#f2c66d">SIX ESPACES PUBLICITAIRES</b><h2 style="color:white">Réservez votre visibilité</h2><p>Promouvez votre entreprise sur EnvoyerSomething.</p></div></div></div><style>@keyframes slide{0%,28%{transform:translateX(0)}33%,61%{transform:translateX(-33.333%)}66%,94%{transform:translateX(-66.666%)}100%{transform:translateX(0)}}</style>""",height=155)
     st.markdown(f'<div class="section">{t["ad_title"]}</div><p>{t["ad_sub"]}</p>',unsafe_allow_html=True)
     cols=st.columns(3)
     for i in range(1,7):
