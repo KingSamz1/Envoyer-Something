@@ -54,23 +54,31 @@ t = T[lang]
 
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap');
-:root { color-scheme: light; }
-html, body, [class*="css"] { font-family: "DM Sans", sans-serif; }
-.stApp,[data-testid="stAppViewContainer"],[data-testid="stHeader"] {background:#f5f7fb!important;color:#172b3a!important}
-.block-container {max-width:1180px;padding-top:1.2rem;padding-bottom:2.5rem}
-.brand {font-family:Manrope,sans-serif;font-weight:800;font-size:1.7rem;color:#102a43!important}
-.brand span {color:#ef6b25!important}
-.hero {border-radius:22px;padding:42px 36px;color:#fff!important;background:linear-gradient(110deg,rgba(8,29,48,.94),rgba(16,54,78,.72)),url('https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1800&q=85') center/cover;margin:15px 0;box-shadow:0 12px 35px rgba(16,42,67,.12)}
-.hero h1 {font-family:Manrope,sans-serif;color:#fff!important;font-size:clamp(2rem,5vw,3.5rem);line-height:1.05}
-.hero p {color:#edf4f8!important;max-width:720px}
-.section {font-family:Manrope,sans-serif;font-size:1.55rem;font-weight:800;color:#102a43!important}
-.ad {background:#fff!important;color:#172b3a!important;border:1px dashed #bac5d0;border-radius:14px;padding:18px;text-align:center;min-height:105px}
-div[data-testid="stForm"],div[data-testid="stVerticalBlockBorderWrapper"] {background:#fff!important;border:1px solid #e3e9ef!important;border-radius:16px!important}
-div[data-testid="stForm"] {padding:18px!important}
-.stButton>button,.stLinkButton>a {border-radius:10px!important;font-weight:700!important}
-.stButton>button[kind="primary"],.stLinkButton>a {background:#123b56!important;color:#fff!important;border:1px solid #123b56!important}
-.stButton>button[kind="secondary"] {background:#fff!important;color:#123b56!important;border:1px solid #c7d2dc!important}
+html,body,[class*="css"]{font-family:"DM Sans",sans-serif}
+.block-container{max-width:1180px;padding:1rem 1.5rem 2.5rem}
+[data-testid="stAppViewContainer"]{background:var(--background-color)!important;color:var(--text-color)!important}
+[data-testid="stHeader"]{background:transparent!important}
+.brand{font-weight:800;font-size:clamp(1.35rem,3vw,2rem);color:var(--text-color)!important;margin:2px 0 14px}
+.brand span{color:#d89a12!important}
+.hero{border-radius:22px;padding:42px 36px;color:#fff!important;background:linear-gradient(110deg,rgba(8,29,48,.94),rgba(16,54,78,.72)),url('https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1800&q=85') center/cover;margin:15px 0}
+.hero h1{color:#fff!important;font-size:clamp(2rem,5vw,3.5rem);line-height:1.05}
+.hero p{color:#edf4f8!important;max-width:720px}
+.section{font-size:1.55rem;font-weight:800;color:var(--text-color)!important}
+.ad{background:var(--secondary-background-color)!important;color:var(--text-color)!important;border:1px dashed color-mix(in srgb,var(--text-color) 28%,transparent);border-radius:14px;padding:18px;text-align:center;min-height:105px}
+.ad p{color:var(--text-color)!important;opacity:.75}
+div[data-testid="stForm"],div[data-testid="stVerticalBlockBorderWrapper"]{background:var(--secondary-background-color)!important;color:var(--text-color)!important;border:1px solid color-mix(in srgb,var(--text-color) 18%,transparent)!important;border-radius:16px!important}
+div[data-testid="stForm"]{padding:18px!important}
+[data-testid="stWidgetLabel"] p,[data-testid="stMarkdownContainer"] p,[data-testid="stMarkdownContainer"] li,[data-testid="stText"],[data-testid="stCaptionContainer"],label{color:var(--text-color)!important}
+input,textarea,[data-baseweb="select"]>div,[data-baseweb="input"]>div{color:var(--text-color)!important;background:var(--secondary-background-color)!important}
+.stButton>button,.stLinkButton>a{border-radius:10px!important;font-weight:700!important}
+.stButton>button[kind="primary"],.stLinkButton>a{background:#123b56!important;color:#fff!important;border:1px solid #123b56!important}
+.stButton>button[kind="secondary"]{background:var(--secondary-background-color)!important;color:var(--text-color)!important;border:1px solid color-mix(in srgb,var(--text-color) 30%,transparent)!important}
+[data-testid="stSelectbox"] [data-baseweb="select"]{min-height:44px}
+[data-testid="stSelectbox"] [data-baseweb="select"]>div{min-height:44px;align-items:center}
+[data-testid="stSelectbox"] [data-baseweb="select"] input{color:var(--text-color)!important}
+[data-testid="stSelectbox"] [data-baseweb="select"] svg{fill:var(--text-color)!important}
+[data-testid="stAlert"]{border-radius:12px}
+@media(max-width:640px){.block-container{padding-left:1rem;padding-right:1rem}.hero{padding:28px 20px}}
 </style>
 """, unsafe_allow_html=True)
 st.markdown('<div class="brand">Envoyer<span>Something</span> ✈</div>', unsafe_allow_html=True)
@@ -141,22 +149,14 @@ for col,key in zip(nav,keys):
 page = st.session_state.page
 
 if page == "home":
-    st.markdown("""
-    <div style="background:#fff;border:1px solid #dce4ec;border-radius:14px;padding:16px 20px;margin:12px 0 18px">
-      <div style="font-weight:800;color:#102a43;margin-bottom:10px">TRAJETS DISPONIBLES / AVAILABLE ROUTES</div>
-      <div style="padding:10px 4px;border-bottom:1px solid #dce4ec">🇫🇷 France <span style="color:#ef6b25;font-weight:800">→</span> 🇬🇦 Gabon <span style="float:right;font-weight:700">EUR (€)</span></div>
-      <div style="padding:10px 4px;border-bottom:1px solid #dce4ec">🇬🇦 Gabon <span style="color:#ef6b25;font-weight:800">→</span> 🇫🇷 France <span style="float:right;font-weight:700">XAF (FCFA)</span></div>
-      <div style="padding:10px 4px;border-bottom:1px solid #dce4ec">🇬🇦 Gabon <span style="color:#ef6b25;font-weight:800">→</span> 🇿🇦 South Africa <span style="float:right;font-weight:700">XAF (FCFA)</span></div>
-      <div style="padding:10px 4px">🇿🇦 South Africa <span style="color:#ef6b25;font-weight:800">→</span> 🇬🇦 Gabon <span style="float:right;font-weight:700">ZAR (R)</span></div>
-    </div>
-    """, unsafe_allow_html=True)
-    st.markdown(f'<div class="hero"><small style="color:#f2c66d;font-weight:800;letter-spacing:2px">🇫🇷 FRANCE → 🇬🇦 GABON &nbsp; | &nbsp; 🇬🇦 GABON → 🇫🇷 FRANCE &nbsp; | &nbsp; 🇬🇦 GABON → 🇿🇦 SOUTH AFRICA &nbsp; | &nbsp; 🇿🇦 SOUTH AFRICA → 🇬🇦 GABON</small><h1>{t["hero"]}</h1><p>{t["sub"]}</p></div>',unsafe_allow_html=True)
+
+    st.markdown(f'<div class="hero"><small style="color:#f2c66d;font-weight:800;letter-spacing:2px">🇫🇷 FRANCE ⇄ 🇬🇦 GABON &nbsp; | &nbsp; 🇬🇦 GABON ⇄ 🇫🇷 FRANCE &nbsp; | &nbsp; 🇬🇦 GABON ⇄ 🇿🇦 SOUTH AFRICA &nbsp; | &nbsp; 🇿🇦 SOUTH AFRICA → 🇬🇦 GABON</small><h1>{t["hero"]}</h1><p>{t["sub"]}</p></div>',unsafe_allow_html=True)
     a,b=st.columns(2)
     with a:
         if st.button("📦 "+t["send"],use_container_width=True,type="primary"):st.session_state.page="sender";st.rerun()
     with b:
         if st.button("✈️ "+t["travel"],use_container_width=True):st.session_state.page="carrier";st.rerun()
-    components.html("""<div style="height:145px;overflow:hidden;border-radius:16px;color:white"><div style="display:flex;width:300%;height:100%;animation:slide 15s infinite"><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#102a43,#1d5873);box-sizing:border-box"><b style="color:#f2c66d">🇿🇦 AFRIQUE DU SUD → 🇬🇦 GABON</b><h2 style="color:white">Envoyez vos colis au Gabon</h2><p>Trouvez des voyageurs au départ de l’Afrique du Sud.</p></div><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#183b56,#946c2d);box-sizing:border-box"><b style="color:#ffe0a0">🇫🇷 FRANCE → 🇬🇦 GABON</b><h2 style="color:white">France et Gabon, plus proches</h2><p>Publiez un colis ou proposez vos kilos disponibles.</p></div><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#102a43,#315c52);box-sizing:border-box"><b style="color:#f2c66d">SIX ESPACES PUBLICITAIRES</b><h2 style="color:white">Réservez votre visibilité</h2><p>Promouvez votre entreprise sur EnvoyerSomething.</p></div></div></div><style>@keyframes slide{0%,28%{transform:translateX(0)}33%,61%{transform:translateX(-33.333%)}66%,94%{transform:translateX(-66.666%)}100%{transform:translateX(0)}}</style>""",height=155)
+    components.html("""<div style="height:145px;overflow:hidden;border-radius:16px;color:white"><div style="display:flex;width:300%;height:100%;animation:slide 15s infinite"><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#102a43,#1d5873);box-sizing:border-box"><b style="color:#f2c66d">🇿🇦 AFRIQUE DU SUD ⇄ 🇬🇦 GABON</b><h2 style="color:white">Envoyez vos colis au Gabon</h2><p>Trouvez des voyageurs au départ de l’Afrique du Sud.</p></div><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#183b56,#946c2d);box-sizing:border-box"><b style="color:#ffe0a0">🇫🇷 FRANCE ⇄ 🇬🇦 GABON</b><h2 style="color:white">France et Gabon, plus proches</h2><p>Publiez un colis ou proposez vos kilos disponibles.</p></div><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#102a43,#315c52);box-sizing:border-box"><b style="color:#f2c66d">SIX ESPACES PUBLICITAIRES</b><h2 style="color:white">Réservez votre visibilité</h2><p>Promouvez votre entreprise sur EnvoyerSomething.</p></div></div></div><style>@keyframes slide{0%,28%{transform:translateX(0)}33%,61%{transform:translateX(-33.333%)}66%,94%{transform:translateX(-66.666%)}100%{transform:translateX(0)}}</style>""",height=155)
     st.markdown(f'<div class="section">{t["ad_title"]}</div><p>{t["ad_sub"]}</p>',unsafe_allow_html=True)
     cols=st.columns(3)
     for i in range(1,7):
