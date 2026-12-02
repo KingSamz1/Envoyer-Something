@@ -110,6 +110,20 @@ def active(table):
 def valid_phone(value):
     return len("".join(ch for ch in value if ch.isdigit())) >= 9
 
+def optional_positive_number(label, key, placeholder="Optional"):
+    raw = st.text_input(label, key=key, placeholder=placeholder)
+    if not raw.strip():
+        return None
+    try:
+        value = float(raw.replace(",", "."))
+        if value <= 0:
+            st.error("Enter a value greater than zero, or leave this field blank.")
+            return -1
+        return value
+    except ValueError:
+        st.error("Enter a valid number, or leave this field blank.")
+        return -1
+
 def city_selector(country_code, label, key):
     cities = COUNTRIES[country_code]["cities"]
     city = st.selectbox(label, cities, key=key)
@@ -124,10 +138,10 @@ def select_route(prefix):
         origin = st.selectbox(t["origin"], available_origins, format_func=lambda x:f'{flag(x)} {country_name(x)}', key=prefix+"_origin")
     with c2:
         available_destinations = [destination for route_origin, destination in ACTIVE_ROUTES if route_origin == origin]
-        destination = st.selectbox(t["destination"], available_destinations, format_func=lambda x:f'{flag(x)} {country_name(x)}', key=prefix+"_destination")
+        destination = st.selectbox(t["destination"], available_destinations, format_func=lambda x:f'{flag(x)} {country_name(x)}', key=prefix+"_destination_"+origin)
     c3,c4 = st.columns(2)
-    with c3: origin_city = city_selector(origin,t["origin_city"],prefix+"_origin_city")
-    with c4: destination_city = city_selector(destination,t["destination_city"],prefix+"_destination_city")
+    with c3: origin_city = city_selector(origin,t["origin_city"],prefix+"_origin_city_"+origin)
+    with c4: destination_city = city_selector(destination,t["destination_city"],prefix+"_destination_city_"+destination)
     return origin,destination,origin_city,destination_city
 
 def route_active(origin,destination):
@@ -179,91 +193,91 @@ if page == "home":
 
 elif page == "sender":
     st.markdown(f'<div class="section">{t["sender"]}</div>',unsafe_allow_html=True)
-    with st.form("parcel_form",clear_on_submit=True):
-        name=st.text_input(t["name"])
-        phone=st.text_input(t["phone"],placeholder="+241... / +33... / +27...")
-        origin,destination,origin_city,destination_city=select_route("parcel")
-        weight=st.number_input(t["weight"],min_value=.1,step=.5)
-        recipient=st.text_input(t["recipient"])
-        recipient_phone=st.text_input(t["recipient_phone"])
-        dates=[st.date_input(t["dates"]+" 1",value=None),st.date_input(t["dates"]+" 2",value=None),st.date_input(t["dates"]+" 3",value=None)]
-        photo=st.file_uploader(t["photo"],type=["jpg","jpeg","png","webp"])
-        description=st.text_area(t["description"])
-        offer=st.number_input(t["offer"],min_value=0.0,step=1.0)
-        currency=currency_for(origin)
-        st.info(t["listing_currency"]+": "+currency)
-        consent=st.checkbox(t["consent"])
-        submit=st.form_submit_button(t["publish"],use_container_width=True,type="primary")
-        if submit:
-            preferred_dates=sorted(set(d.isoformat() for d in dates if d))
-            if not all([name.strip(),valid_phone(phone),recipient.strip(),valid_phone(recipient_phone),description.strip(),preferred_dates,consent,origin_city,destination_city]):
-                st.error(t["required"])
-            elif any(date.fromisoformat(d)<date.today() for d in preferred_dates):
-                st.error(t["select_dates"])
-            elif not route_active(origin,destination):
-                st.error(t["route_error"])
-            else:
-                try:
-                    photo_url=None
-                    if photo:
-                        ext=photo.name.rsplit(".",1)[-1].lower()
-                        path="parcels/"+datetime.utcnow().strftime("%Y%m%d%H%M%S%f")+"."+ext
-                        sb.storage.from_(BUCKET).upload(path,photo.getvalue(),{"content-type":photo.type,"upsert":"false"})
-                        photo_url=sb.storage.from_(BUCKET).get_public_url(path)
-                    result=sb.table("envoyersomething_parcels").insert({
-                        "name":name.strip(),"phone":phone.strip(),"weight_kg":weight,"recipient_name":recipient.strip(),
-                        "recipient_phone":recipient_phone.strip(),"destination":destination,"origin_country":origin,"origin_city":origin_city.strip(),
-                        "destination_country":destination,"destination_city":destination_city.strip(),"preferred_dates":preferred_dates,
-                        "photo_url":photo_url,"description":description.strip(),"offer_per_kg":offer if offer>0 else None,
-                        "currency":currency,"expires_on":max(preferred_dates),"status":"active"
-                    }).execute()
-                    st.success(t["success"])
-                    st.info("Listing reference: "+str(result.data[0]["id"]))
-                except Exception as e:
-                    st.error("Could not publish: "+str(e))
+
+    name=st.text_input(t["name"])
+    phone=st.text_input(t["phone"],placeholder="+241... / +33... / +27...")
+    origin,destination,origin_city,destination_city=select_route("parcel")
+    weight=optional_positive_number(t["weight"],"parcel_weight","e.g. 2.5")
+    recipient=st.text_input(t["recipient"])
+    recipient_phone=st.text_input(t["recipient_phone"])
+    dates=[st.date_input(t["dates"]+" 1",value=None),st.date_input(t["dates"]+" 2",value=None),st.date_input(t["dates"]+" 3",value=None)]
+    photo=st.file_uploader(t["photo"],type=["jpg","jpeg","png","webp"])
+    description=st.text_area(t["description"])
+    offer=st.number_input(t["offer"],min_value=0.0,step=1.0)
+    currency=currency_for(origin)
+    st.info(t["listing_currency"]+": "+currency)
+    consent=st.checkbox(t["consent"])
+    submit=st.button(t["publish"],use_container_width=True,type="primary")
+    if submit:
+        preferred_dates=sorted(set(d.isoformat() for d in dates if d))
+        if not all([name.strip(),valid_phone(phone),recipient.strip(),valid_phone(recipient_phone),description.strip(),preferred_dates,consent,origin_city,destination_city]) or weight == -1:
+            st.error(t["required"])
+        elif any(date.fromisoformat(d)<date.today() for d in preferred_dates):
+            st.error(t["select_dates"])
+        elif not route_active(origin,destination):
+            st.error(t["route_error"])
+        else:
+            try:
+                photo_url=None
+                if photo:
+                    ext=photo.name.rsplit(".",1)[-1].lower()
+                    path="parcels/"+datetime.utcnow().strftime("%Y%m%d%H%M%S%f")+"."+ext
+                    sb.storage.from_(BUCKET).upload(path,photo.getvalue(),{"content-type":photo.type,"upsert":"false"})
+                    photo_url=sb.storage.from_(BUCKET).get_public_url(path)
+                result=sb.table("envoyersomething_parcels").insert({
+                    "name":name.strip(),"phone":phone.strip(),"weight_kg":weight,"recipient_name":recipient.strip(),
+                    "recipient_phone":recipient_phone.strip(),"destination":destination,"origin_country":origin,"origin_city":origin_city.strip(),
+                    "destination_country":destination,"destination_city":destination_city.strip(),"preferred_dates":preferred_dates,
+                    "photo_url":photo_url,"description":description.strip(),"offer_per_kg":offer if offer>0 else None,
+                    "currency":currency,"expires_on":max(preferred_dates),"status":"active"
+                }).execute()
+                st.success(t["success"])
+                st.info("Listing reference: "+str(result.data[0]["id"]))
+            except Exception as e:
+                st.error("Could not publish: "+str(e))
 
 elif page == "carrier":
     st.markdown(f'<div class="section">{t["carrier"]}</div>',unsafe_allow_html=True)
-    with st.form("traveller_form",clear_on_submit=True):
-        name=st.text_input(t["name"])
-        phone=st.text_input(t["phone"],placeholder="+241... / +33... / +27...")
-        origin,destination,origin_city,destination_city=select_route("traveller")
-        capacity=st.number_input(t["capacity"],min_value=.1,step=.5)
-        travel_date=st.date_input(t["travel_date"],min_value=date.today())
-        travel_time=st.time_input(t["travel_time"],value=None)
-        rate=st.number_input(t["rate"],min_value=0.0,step=1.0)
-        currency=currency_for(origin)
-        st.info(t["listing_currency"]+": "+currency)
-        consent=st.checkbox(t["consent"])
-        submit=st.form_submit_button(t["publish"],use_container_width=True,type="primary")
-        if submit:
-            if not all([name.strip(),valid_phone(phone),capacity>0,rate>0,consent,origin_city,destination_city]):
-                st.error(t["required"])
-            elif travel_date<date.today():
-                st.error(t["select_dates"])
-            elif not route_active(origin,destination):
-                st.error(t["route_error"])
-            else:
-                try:
-                    result=sb.table("envoyersomething_travellers").insert({
-                        "name":name.strip(),"phone":phone.strip(),"capacity_kg":capacity,"destination":destination,
-                        "origin_country":origin,"origin_city":origin_city.strip(),"destination_country":destination,
-                        "destination_city":destination_city.strip(),"travel_date":travel_date.isoformat(),
-                        "travel_time":travel_time.strftime("%H:%M") if travel_time else None,"rate_per_kg":rate,
-                        "currency":currency,"expires_on":travel_date.isoformat(),"status":"active"
-                    }).execute()
-                    st.success(t["success"])
-                    st.info("Listing reference: "+str(result.data[0]["id"]))
-                except Exception as e:
-                    st.error("Could not publish: "+str(e))
+
+    name=st.text_input(t["name"])
+    phone=st.text_input(t["phone"],placeholder="+241... / +33... / +27...")
+    origin,destination,origin_city,destination_city=select_route("traveller")
+    capacity=optional_positive_number(t["capacity"],"traveller_capacity","e.g. 20")
+    travel_date=st.date_input(t["travel_date"],min_value=date.today())
+    travel_time=st.time_input(t["travel_time"],value=None)
+    rate=optional_positive_number(t["rate"],"traveller_rate","e.g. 10")
+    currency=currency_for(origin)
+    st.info(t["listing_currency"]+": "+currency)
+    consent=st.checkbox(t["consent"])
+    submit=st.button(t["publish"],use_container_width=True,type="primary")
+    if submit:
+        if not all([name.strip(),valid_phone(phone),consent,origin_city,destination_city]) or capacity == -1 or rate == -1:
+            st.error(t["required"])
+        elif travel_date<date.today():
+            st.error(t["select_dates"])
+        elif not route_active(origin,destination):
+            st.error(t["route_error"])
+        else:
+            try:
+                result=sb.table("envoyersomething_travellers").insert({
+                    "name":name.strip(),"phone":phone.strip(),"capacity_kg":capacity,"destination":destination,
+                    "origin_country":origin,"origin_city":origin_city.strip(),"destination_country":destination,
+                    "destination_city":destination_city.strip(),"travel_date":travel_date.isoformat(),
+                    "travel_time":travel_time.strftime("%H:%M") if travel_time else None,"rate_per_kg":rate,
+                    "currency":currency,"expires_on":travel_date.isoformat(),"status":"active"
+                }).execute()
+                st.success(t["success"])
+                st.info("Listing reference: "+str(result.data[0]["id"]))
+            except Exception as e:
+                st.error("Could not publish: "+str(e))
 
 elif page == "find_carrier":
     st.markdown(f'<div class="section">{t["find_carrier"]}</div>',unsafe_allow_html=True)
-    with st.form("search_travellers"):
-        origin,destination,origin_city,destination_city=select_route("find_carrier")
-        kg=st.number_input(t["parcel_kg"],min_value=.1,step=.5)
-        dates=[st.date_input("Date 1",value=None),st.date_input("Date 2",value=None),st.date_input("Date 3",value=None)]
-        go=st.form_submit_button(t["search"],type="primary",use_container_width=True)
+
+    origin,destination,origin_city,destination_city=select_route("find_carrier")
+    kg=st.number_input(t["parcel_kg"],min_value=.1,step=.5)
+    dates=[st.date_input("Date 1",value=None),st.date_input("Date 2",value=None),st.date_input("Date 3",value=None)]
+    go=st.button(t["search"],type="primary",use_container_width=True)
     if go:
         search_dates={d.isoformat() for d in dates if d}
         if not search_dates:
@@ -273,7 +287,7 @@ elif page == "find_carrier":
         else:
             rows=[r for r in active("envoyersomething_travellers")
                   if r.get("origin_country")==origin and r.get("destination_country")==destination
-                  and float(r["capacity_kg"])>=kg and r["travel_date"] in search_dates
+                  and r.get("capacity_kg") is not None and float(r["capacity_kg"])>=kg and r["travel_date"] in search_dates
                   and (not origin_city or r.get("origin_city")==origin_city)
                   and (not destination_city or r.get("destination_city")==destination_city)]
             st.markdown(f'### {t["matches"]} ({len(rows)})')
@@ -283,17 +297,17 @@ elif page == "find_carrier":
                     st.subheader("✈️ "+r["name"])
                     st.write(f'{flag(origin)} {r.get("origin_city")} → {flag(destination)} {r.get("destination_city")}')
                     st.write(r["travel_date"],r.get("travel_time") or "")
-                    st.write(t["available"]+": "+str(r["capacity_kg"])+" kg")
-                    st.write(t["price"]+": "+format_currency(r["currency"],float(r["rate_per_kg"]))+"/kg")
+                    st.write(t["available"]+": "+(str(r["capacity_kg"])+" kg" if r.get("capacity_kg") is not None else "Not specified"))
+                    st.write(t["price"]+": "+(format_currency(r["currency"],float(r["rate_per_kg"]))+"/kg" if r.get("rate_per_kg") is not None else "Contact traveller"))
                     st.link_button(t["contact"],wa(r["phone"],"Bonjour, j'ai vu votre annonce sur EnvoyerSomething et souhaite discuter d'un colis."))
 
 elif page == "find_parcel":
     st.markdown(f'<div class="section">{t["find_parcel"]}</div>',unsafe_allow_html=True)
-    with st.form("search_parcels"):
-        origin,destination,origin_city,destination_city=select_route("find_parcel")
-        capacity=st.number_input(t["min_capacity"],min_value=.1,step=.5)
-        dates=[st.date_input("Date 1",value=None),st.date_input("Date 2",value=None),st.date_input("Date 3",value=None)]
-        go=st.form_submit_button(t["search"],type="primary",use_container_width=True)
+
+    origin,destination,origin_city,destination_city=select_route("find_parcel")
+    capacity=st.number_input(t["min_capacity"],min_value=.1,step=.5)
+    dates=[st.date_input("Date 1",value=None),st.date_input("Date 2",value=None),st.date_input("Date 3",value=None)]
+    go=st.button(t["search"],type="primary",use_container_width=True)
     if go:
         search_dates={d.isoformat() for d in dates if d}
         if not search_dates:
@@ -303,7 +317,7 @@ elif page == "find_parcel":
         else:
             rows=[r for r in active("envoyersomething_parcels")
                   if r.get("origin_country")==origin and r.get("destination_country")==destination
-                  and float(r["weight_kg"])<=capacity
+                  and (r.get("weight_kg") is None or float(r["weight_kg"])<=capacity)
                   and search_dates.intersection(r.get("preferred_dates") or [])
                   and (not origin_city or r.get("origin_city")==origin_city)
                   and (not destination_city or r.get("destination_city")==destination_city)]
@@ -313,7 +327,7 @@ elif page == "find_parcel":
                 with st.container(border=True):
                     st.subheader("📦 "+r["name"])
                     st.write(f'{flag(origin)} {r.get("origin_city")} → {flag(destination)} {r.get("destination_city")}')
-                    st.write(t["weight"]+": "+str(r["weight_kg"])+" kg")
+                    st.write(t["weight"]+": "+(str(r["weight_kg"])+" kg" if r.get("weight_kg") is not None else "Not specified"))
                     st.write(t["dates"]+": "+", ".join(r["preferred_dates"]))
                     st.write(t["description"]+": "+r["description"])
                     if r.get("photo_url"):st.image(r["photo_url"],width=220)
