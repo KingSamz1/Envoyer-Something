@@ -104,6 +104,24 @@ def format_currency(code, amount):
 def wa(phone, message):
     return "https://wa.me/" + "".join(ch for ch in str(phone) if ch.isdigit()) + "?text=" + quote(message)
 
+
+def choose_message_language(prefix):
+    label = "Langue du message WhatsApp" if lang == "FR" else "WhatsApp message language"
+    return st.selectbox(label, ["Français", "English"], key=prefix+"_message_language")
+
+def contact_message(kind, message_language):
+    messages = {
+        "traveller": {
+            "FR": "Bonjour, j'ai vu votre annonce sur EnvoyerSomething et souhaite discuter d'un colis.",
+            "EN": "Hello, I saw your listing on EnvoyerSomething and would like to discuss sending a parcel."
+        },
+        "parcel": {
+            "FR": "Bonjour, j'ai vu votre colis sur EnvoyerSomething et souhaite discuter du transport.",
+            "EN": "Hello, I saw your parcel listing on EnvoyerSomething and would like to discuss its delivery."
+        }
+    }
+    return messages[kind]["FR" if message_language == "Français" else "EN"]
+
 def active(table):
     return sb.table(table).select("*").eq("status","active").gte("expires_on",date.today().isoformat()).order("created_at",desc=True).execute().data or []
 
@@ -277,6 +295,7 @@ elif page == "find_carrier":
     origin,destination,origin_city,destination_city=select_route("find_carrier")
     kg=st.number_input(t["parcel_kg"],min_value=.1,step=.5)
     dates=[st.date_input("Date 1 (required)",value=None),st.date_input("Date 2 (optional)",value=None),st.date_input("Date 3 (optional)",value=None)]
+    message_language = choose_message_language("find_carrier")
     go=st.button(t["search"],type="primary",use_container_width=True)
     if go:
         search_dates={d.isoformat() for d in dates if d}
@@ -299,7 +318,7 @@ elif page == "find_carrier":
                     st.write(r["travel_date"],r.get("travel_time") or "")
                     st.write(t["available"]+": "+(str(r["capacity_kg"])+" kg" if r.get("capacity_kg") is not None else "Not specified"))
                     st.write(t["price"]+": "+(format_currency(r["currency"],float(r["rate_per_kg"]))+"/kg" if r.get("rate_per_kg") is not None else "Contact traveller"))
-                    st.link_button(t["contact"],wa(r["phone"],"Bonjour, j'ai vu votre annonce sur EnvoyerSomething et souhaite discuter d'un colis."))
+                    st.link_button(t["contact"],wa(r["phone"],contact_message("traveller",message_language)))
 
 elif page == "find_parcel":
     st.markdown(f'<div class="section">{t["find_parcel"]}</div>',unsafe_allow_html=True)
@@ -307,6 +326,7 @@ elif page == "find_parcel":
     origin,destination,origin_city,destination_city=select_route("find_parcel")
     capacity=st.number_input(t["min_capacity"],min_value=.1,step=.5)
     dates=[st.date_input("Date 1 (required)",value=None),st.date_input("Date 2 (optional)",value=None),st.date_input("Date 3 (optional)",value=None)]
+    message_language = choose_message_language("find_parcel")
     go=st.button(t["search"],type="primary",use_container_width=True)
     if go:
         search_dates={d.isoformat() for d in dates if d}
@@ -333,7 +353,7 @@ elif page == "find_parcel":
                     if r.get("photo_url"):st.image(r["photo_url"],width=220)
                     st.write(t["recipient"]+": "+r["recipient_name"]+" · "+r["recipient_phone"])
                     if r.get("offer_per_kg"):st.write(t["offer"]+": "+format_currency(r["currency"],float(r["offer_per_kg"]))+"/kg")
-                    st.link_button(t["contact"],wa(r["phone"],"Bonjour, j'ai vu votre colis sur EnvoyerSomething et souhaite discuter du transport."))
+                    st.link_button(t["contact"],wa(r["phone"],contact_message("parcel",message_language)))
 
 elif page == "how":
     st.markdown(f'<div class="section">{t["how"]}</div>',unsafe_allow_html=True)
