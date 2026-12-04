@@ -473,7 +473,13 @@ elif page == "ads":
 st.markdown("---")
 st.caption(f'© {date.today().year} EnvoyerSomething · {t["footer"]}')
 st.caption(t["safety"])
-st.link_button("💬 "+t["support"],wa(SUPPORT,"Bonjour, j'ai besoin de l'assistance EnvoyerSomething."))
+support_language = choose_message_language("support")
+support_message = (
+    "Bonjour, j'ai besoin d'assistance concernant EnvoyerSomething."
+    if support_language == "Français"
+    else "Hello, I need assistance with EnvoyerSomething."
+)
+st.link_button("💬 "+t["support"],wa(SUPPORT,support_message))
 
 if page != "home":
     st.markdown("---")
