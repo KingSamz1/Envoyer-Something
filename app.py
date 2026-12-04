@@ -209,18 +209,6 @@ for i,key in enumerate(keys):
             st.markdown('<div class="nav-divider"></div>',unsafe_allow_html=True)
 page = st.session_state.page
 
-if page != "home":
-    back_col, home_col = st.columns(2)
-    with back_col:
-        if st.button("← Retour" if lang == "FR" else "← Back", key="page_back", use_container_width=True):
-            go_back()
-            st.rerun()
-    with home_col:
-        if st.button("⌂ Accueil" if lang == "FR" else "⌂ Home", key="page_home", use_container_width=True):
-            st.session_state.page_history = []
-            st.session_state.page = "home"
-            st.rerun()
-
 if page == "home":
 
     st.markdown("### 🔎 Recherches rapides · 7 prochains jours" if lang == "FR" else "### 🔎 Quick searches · next 7 days")
@@ -471,3 +459,17 @@ st.markdown("---")
 st.caption(f'© {date.today().year} EnvoyerSomething · {t["footer"]}')
 st.caption(t["safety"])
 st.link_button("💬 "+t["support"],wa(SUPPORT,"Bonjour, j'ai besoin de l'assistance EnvoyerSomething."))
+
+if page != "home":
+    st.markdown("---")
+    back_col, home_col = st.columns(2)
+    with back_col:
+        if st.button("← Retour" if lang == "FR" else "← Back", key="page_back", use_container_width=True):
+            go_back()
+            st.rerun()
+    with home_col:
+        if st.button("⌂ Accueil" if lang == "FR" else "⌂ Home", key="page_home", use_container_width=True):
+            st.session_state.page_history = []
+            st.session_state.page = "home"
+            st.rerun()
+
