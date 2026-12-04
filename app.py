@@ -174,7 +174,7 @@ def cleanup():
         pass
 cleanup()
 
-keys = ["home","sender","carrier","how","ads"]
+keys = ["home","sender","carrier","find_carrier","find_parcel","how","ads"]
 if "page" not in st.session_state:
     st.session_state.page = "home"
 nav_layout = []
@@ -204,6 +204,19 @@ if page == "home":
     with weekly_b:
         if st.button("✈️ Voyageurs avec kilos disponibles cette semaine" if lang == "FR" else "✈️ Travellers with Available Kilos This Week",key="home_weekly_travellers",use_container_width=True):
             st.session_state.page="weekly_travellers"
+            st.rerun()
+
+    st.markdown("---")
+    specific_a,specific_b=st.columns(2)
+    with specific_a:
+        st.markdown("**Vous recherchez un voyage précis ?**" if lang == "FR" else "**Looking for a specific trip?**")
+        if st.button("✈️ Trouver un voyageur" if lang == "FR" else "✈️ Find a traveller",key="home_find_carrier",use_container_width=True):
+            st.session_state.page="find_carrier"
+            st.rerun()
+    with specific_b:
+        st.markdown("**Vous recherchez un colis précis ?**" if lang == "FR" else "**Looking for a specific parcel?**")
+        if st.button("📦 Trouver un colis" if lang == "FR" else "📦 Find a parcel",key="home_find_parcel",use_container_width=True):
+            st.session_state.page="find_parcel"
             st.rerun()
 
     st.markdown(f'<div class="hero"><small style="color:#f2c66d;font-weight:800;letter-spacing:2px">🇬🇦 GABON ⇄ 🇫🇷 FRANCE &nbsp; | &nbsp; 🇬🇦 GABON ⇄ 🇿🇦 SOUTH AFRICA</small><h1>{t["hero"]}</h1><p>{t["sub"]}</p></div>',unsafe_allow_html=True)
