@@ -156,7 +156,7 @@ def cleanup():
         pass
 cleanup()
 
-keys = ["home","sender","carrier","find_carrier","find_parcel","how","ads"]
+keys = ["home","weekly_parcels","weekly_travellers","sender","carrier","find_carrier","find_parcel","how","ads"]
 if "page" not in st.session_state:
     st.session_state.page = "home"
 nav_layout = []
@@ -177,6 +177,17 @@ page = st.session_state.page
 
 if page == "home":
 
+    st.markdown("### 🔎 Recherches rapides · 7 prochains jours" if lang == "FR" else "### 🔎 Quick searches · next 7 days")
+    weekly_a,weekly_b=st.columns(2)
+    with weekly_a:
+        if st.button("📦 Colis à envoyer cette semaine" if lang == "FR" else "📦 Parcels to Send This Week",key="home_weekly_parcels",use_container_width=True,type="primary"):
+            st.session_state.page="weekly_parcels"
+            st.rerun()
+    with weekly_b:
+        if st.button("✈️ Voyageurs avec kilos disponibles cette semaine" if lang == "FR" else "✈️ Travellers with Available Kilos This Week",key="home_weekly_travellers",use_container_width=True):
+            st.session_state.page="weekly_travellers"
+            st.rerun()
+
     st.markdown(f'<div class="hero"><small style="color:#f2c66d;font-weight:800;letter-spacing:2px">🇬🇦 GABON ⇄ 🇫🇷 FRANCE &nbsp; | &nbsp; 🇬🇦 GABON ⇄ 🇿🇦 SOUTH AFRICA</small><h1>{t["hero"]}</h1><p>{t["sub"]}</p></div>',unsafe_allow_html=True)
     a,b=st.columns(2)
     with a:
@@ -190,6 +201,66 @@ if page == "home":
         with cols[(i-1)%3]:
             st.markdown(f'<div class="ad"><b>ESPACE PUBLICITAIRE {i:02d}</b><p style="color:#718096">Votre annonce ici</p></div>',unsafe_allow_html=True)
     st.warning(t["safety"])
+
+elif page == "weekly_parcels":
+    title = "Colis à envoyer dans les 7 prochains jours" if lang == "FR" else "Parcels to Send Within the Next 7 Days"
+    st.markdown(f'<div class="section">📦 {title}</div>',unsafe_allow_html=True)
+    start=date.today()
+    end=date.fromordinal(start.toordinal()+6)
+    st.caption(("Période : du " if lang == "FR" else "Date range: ")+start.strftime("%d/%m/%Y")+" – "+end.strftime("%d/%m/%Y"))
+    origin,destination,_,_=select_route("weekly_parcels")
+    go=st.button("Rechercher les colis" if lang == "FR" else "Search parcels",key="weekly_parcels_go",type="primary",use_container_width=True)
+    if go:
+        rows=[]
+        for r in active("envoyersomething_parcels"):
+            if r.get("origin_country")!=origin or r.get("destination_country")!=destination:
+                continue
+            try:
+                matching_dates=sorted(d for d in (r.get("preferred_dates") or []) if start<=date.fromisoformat(str(d)[:10])<=end)
+            except (TypeError,ValueError):
+                matching_dates=[]
+            if matching_dates:
+                r["_weekly_dates"]=matching_dates
+                rows.append(r)
+        st.markdown(f'### {t["matches"]} ({len(rows)})')
+        if not rows:
+            st.info(t["none"])
+        for r in rows:
+            with st.container(border=True):
+                st.subheader("📦 "+str(r.get("name") or ""))
+                st.write(f'{flag(origin)} {r.get("origin_city","")} → {flag(destination)} {r.get("destination_city","")}')
+                st.write(("Dates disponibles : " if lang=="FR" else "Available dates: ")+", ".join(r["_weekly_dates"]))
+                st.write(t["weight"]+": "+(str(r.get("weight_kg"))+" kg" if r.get("weight_kg") is not None else ("Non précisé" if lang=="FR" else "Not specified")))
+                if r.get("description"): st.write(t["description"]+": "+str(r["description"]))
+                if r.get("photo_url"): st.image(r["photo_url"],width=220)
+                if r.get("offer_per_kg") is not None: st.write(t["offer"]+": "+format_currency(r["currency"],float(r["offer_per_kg"]))+"/kg")
+                st.link_button(t["contact"],wa(r["phone"],"Bonjour, j'ai vu votre annonce sur EnvoyerSomething et souhaite discuter du transport."),key="weekly_parcel_contact_"+str(r.get("id")))
+
+elif page == "weekly_travellers":
+    title = "Voyageurs avec kilos disponibles dans les 7 prochains jours" if lang == "FR" else "Travellers With Available Kilos Within the Next 7 Days"
+    st.markdown(f'<div class="section">✈️ {title}</div>',unsafe_allow_html=True)
+    start=date.today()
+    end=date.fromordinal(start.toordinal()+6)
+    st.caption(("Période : du " if lang=="FR" else "Date range: ")+start.strftime("%d/%m/%Y")+" – "+end.strftime("%d/%m/%Y"))
+    origin,destination,_,_=select_route("weekly_travellers")
+    go=st.button("Rechercher les voyageurs" if lang=="FR" else "Search travellers",key="weekly_travellers_go",type="primary",use_container_width=True)
+    if go:
+        rows=[]
+        for r in active("envoyersomething_travellers"):
+            if r.get("origin_country")!=origin or r.get("destination_country")!=destination: continue
+            try: travel_day=date.fromisoformat(str(r.get("travel_date"))[:10])
+            except (TypeError,ValueError): continue
+            if start<=travel_day<=end: rows.append(r)
+        st.markdown(f'### {t["matches"]} ({len(rows)})')
+        if not rows: st.info(t["none"])
+        for r in rows:
+            with st.container(border=True):
+                st.subheader("✈️ "+str(r.get("name") or ""))
+                st.write(f'{flag(origin)} {r.get("origin_city","")} → {flag(destination)} {r.get("destination_city","")}')
+                st.write(("Date du voyage : " if lang=="FR" else "Travel date: ")+str(r.get("travel_date",""))+" "+str(r.get("travel_time") or ""))
+                st.write(t["available"]+": "+(str(r.get("capacity_kg"))+" kg" if r.get("capacity_kg") is not None else ("Non précisée" if lang=="FR" else "Not specified")))
+                st.write(t["price"]+": "+(format_currency(r["currency"],float(r["rate_per_kg"]))+"/kg" if r.get("rate_per_kg") is not None else ("À convenir" if lang=="FR" else "Contact traveller")))
+                st.link_button(t["contact"],wa(r["phone"],"Bonjour, j'ai vu votre annonce sur EnvoyerSomething et souhaite discuter d'un colis."),key="weekly_traveller_contact_"+str(r.get("id")))
 
 elif page == "sender":
     st.markdown(f'<div class="section">{t["sender"]}</div>',unsafe_allow_html=True)
