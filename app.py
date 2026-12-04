@@ -156,7 +156,7 @@ def cleanup():
         pass
 cleanup()
 
-keys = ["home","weekly_parcels","weekly_travellers","sender","carrier","find_carrier","find_parcel","how","ads"]
+keys = ["home","sender","carrier","find_carrier","find_parcel","how","ads"]
 if "page" not in st.session_state:
     st.session_state.page = "home"
 nav_layout = []
