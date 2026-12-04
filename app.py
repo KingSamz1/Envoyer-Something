@@ -177,6 +177,21 @@ cleanup()
 keys = ["home","sender","carrier","how","ads"]
 if "page" not in st.session_state:
     st.session_state.page = "home"
+
+if "page_history" not in st.session_state:
+    st.session_state.page_history = []
+
+def navigate_to(target):
+    current = st.session_state.page
+    if target != current:
+        st.session_state.page_history.append(current)
+        st.session_state.page = target
+
+def go_back():
+    if st.session_state.page_history:
+        st.session_state.page = st.session_state.page_history.pop()
+    else:
+        st.session_state.page = "home"
 nav_layout = []
 for i in range(len(keys)):
     nav_layout.append(1)
@@ -186,7 +201,7 @@ nav = st.columns(nav_layout)
 for i,key in enumerate(keys):
     with nav[i*2]:
         if st.button(t[key],key="nav_"+key,use_container_width=True,type="primary" if st.session_state.page==key else "secondary"):
-            st.session_state.page=key
+            navigate_to(key)
             st.rerun()
     if i < len(keys)-1:
         with nav[i*2+1]:
@@ -199,11 +214,11 @@ if page == "home":
     weekly_a,weekly_b=st.columns(2)
     with weekly_a:
         if st.button("📦 Colis à envoyer cette semaine" if lang == "FR" else "📦 Parcels to Send This Week",key="home_weekly_parcels",use_container_width=True,type="primary"):
-            st.session_state.page="weekly_parcels"
+            navigate_to("weekly_parcels")
             st.rerun()
     with weekly_b:
         if st.button("✈️ Voyageurs avec kilos disponibles cette semaine" if lang == "FR" else "✈️ Travellers with Available Kilos This Week",key="home_weekly_travellers",use_container_width=True):
-            st.session_state.page="weekly_travellers"
+            navigate_to("weekly_travellers")
             st.rerun()
 
     st.markdown("---")
@@ -211,20 +226,20 @@ if page == "home":
     with specific_a:
         st.markdown("**Vous recherchez un voyage précis ?**" if lang == "FR" else "**Looking for a specific trip?**")
         if st.button("✈️ Trouver un voyageur" if lang == "FR" else "✈️ Find a traveller",key="home_find_carrier",use_container_width=True):
-            st.session_state.page="find_carrier"
+            navigate_to("find_carrier")
             st.rerun()
     with specific_b:
         st.markdown("**Vous recherchez un colis précis ?**" if lang == "FR" else "**Looking for a specific parcel?**")
         if st.button("📦 Trouver un colis" if lang == "FR" else "📦 Find a parcel",key="home_find_parcel",use_container_width=True):
-            st.session_state.page="find_parcel"
+            navigate_to("find_parcel")
             st.rerun()
 
     st.markdown(f'<div class="hero"><small style="color:#f2c66d;font-weight:800;letter-spacing:2px">🇬🇦 GABON ⇄ 🇫🇷 FRANCE &nbsp; | &nbsp; 🇬🇦 GABON ⇄ 🇿🇦 SOUTH AFRICA</small><h1>{t["hero"]}</h1><p>{t["sub"]}</p></div>',unsafe_allow_html=True)
     a,b=st.columns(2)
     with a:
-        if st.button("📦 "+t["send"],use_container_width=True,type="primary"):st.session_state.page="sender";st.rerun()
+        if st.button("📦 "+t["send"],use_container_width=True,type="primary"):navigate_to("sender");st.rerun()
     with b:
-        if st.button("✈️ "+t["travel"],use_container_width=True):st.session_state.page="carrier";st.rerun()
+        if st.button("✈️ "+t["travel"],use_container_width=True):navigate_to("carrier");st.rerun()
     components.html("""<div style="height:145px;overflow:hidden;border-radius:16px;color:white"><div style="display:flex;width:300%;height:100%;animation:slide 15s infinite"><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#102a43,#1d5873);box-sizing:border-box"><b style="color:#f2c66d">🇬🇦 GABON ⇄ 🇿🇦 AFRIQUE DU SUD</b><h2 style="color:white">Envoyez vos colis au Gabon</h2><p>Trouvez des voyageurs au départ de l’Afrique du Sud.</p></div><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#183b56,#946c2d);box-sizing:border-box"><b style="color:#ffe0a0">🇬🇦 GABON ⇄ 🇫🇷 FRANCE</b><h2 style="color:white">France et Gabon, plus proches</h2><p>Publiez un colis ou proposez vos kilos disponibles.</p></div><div style="width:33.333%;padding:24px;background:linear-gradient(110deg,#102a43,#315c52);box-sizing:border-box"><b style="color:#f2c66d">SIX ESPACES PUBLICITAIRES</b><h2 style="color:white">Réservez votre visibilité</h2><p>Promouvez votre entreprise sur EnvoyerSomething.</p></div></div></div><style>@keyframes slide{0%,28%{transform:translateX(0)}33%,61%{transform:translateX(-33.333%)}66%,94%{transform:translateX(-66.666%)}100%{transform:translateX(0)}}</style>""",height=155)
     st.markdown(f'<div class="section">{t["ad_title"]}</div><p>{t["ad_sub"]}</p>',unsafe_allow_html=True)
     cols=st.columns(3)
@@ -456,3 +471,16 @@ st.markdown("---")
 st.caption(f'© {date.today().year} EnvoyerSomething · {t["footer"]}')
 st.caption(t["safety"])
 st.link_button("💬 "+t["support"],wa(SUPPORT,"Bonjour, j'ai besoin de l'assistance EnvoyerSomething."))
+
+if page != "home":
+    st.markdown("---")
+    back_col, home_col = st.columns(2)
+    with back_col:
+        if st.button("← Retour" if lang == "FR" else "← Back", key="page_back", use_container_width=True):
+            go_back()
+            st.rerun()
+    with home_col:
+        if st.button("⌂ Accueil" if lang == "FR" else "⌂ Home", key="page_home", use_container_width=True):
+            st.session_state.page_history = []
+            st.session_state.page = "home"
+            st.rerun()
