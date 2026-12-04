@@ -77,7 +77,10 @@ input,textarea,[data-baseweb="select"]>div,[data-baseweb="input"]>div{color:var(
 .stButton>button{border:1px solid #89939e!important;min-height:42px;border-radius:9px!important}
 .stButton>button[kind="primary"]{border-color:#d89a12!important;box-shadow:inset 0 -2px 0 #d89a12}
 .stButton>button[kind="primary"],.stLinkButton>a{background:#123b56!important;color:#fff!important;border:1px solid #123b56!important}
-.stButton>button[kind="secondary"]{background:var(--secondary-background-color)!important;color:var(--text-color)!important;border:1px solid color-mix(in srgb,var(--text-color) 30%,transparent)!important}
+.stButton>button[kind="secondary"]{background:#e8f0f5!important;color:#123b56!important;border:1px solid #a9bfce!important;box-shadow:inset 0 -2px 0 #c5d6e1!important}
+.stButton>button[kind="secondary"]:hover{background:#d9e7ef!important;border-color:#7899ad!important;color:#102f45!important}
+.stLinkButton>a{background:#e8f0f5!important;color:#123b56!important;border:1px solid #a9bfce!important;box-shadow:inset 0 -2px 0 #c5d6e1!important}
+.stLinkButton>a:hover{background:#d9e7ef!important;border-color:#7899ad!important;color:#102f45!important}
 [data-testid="stSelectbox"]{overflow:visible!important;margin-bottom:8px}[data-testid="stSelectbox"] [data-baseweb="select"]{min-height:48px;height:48px;overflow:visible!important}
 [data-testid="stSelectbox"] [data-baseweb="select"]>div{min-height:48px;height:48px;align-items:center;padding:2px 10px;box-sizing:border-box}
 [data-testid="stSelectbox"] [data-baseweb="select"] input{color:var(--text-color)!important}
