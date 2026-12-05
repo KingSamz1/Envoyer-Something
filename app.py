@@ -128,7 +128,7 @@ def contact_message(kind, message_language):
     }
     return messages[kind]["FR" if message_language == "Français" else "EN"]
 
-def render_traveller_contact(listing, message_language):
+def render_traveller_contact(listing):
     listing_id = str(listing["id"])
     session_ref = st.session_state.setdefault("contact_session_reference", str(uuid4()))
 
@@ -183,6 +183,9 @@ def render_traveller_contact(listing, message_language):
         return
 
     if acknowledged:
+        # Keep the WhatsApp message language selector directly beside this
+        # traveller's contact action, matching the support contact experience.
+        message_language = choose_message_language("traveller_"+listing_id)
         st.link_button(t["contact"],wa(listing["phone"],contact_message("traveller",message_language)),key="traveller_contact_"+listing_id)
         return
 
@@ -470,7 +473,7 @@ elif page == "weekly_travellers":
                 st.write(("Date du voyage : " if lang=="FR" else "Travel date: ")+str(r.get("travel_date",""))+" "+str(r.get("travel_time") or ""))
                 st.write(t["available"]+": "+(str(r.get("capacity_kg"))+" kg" if r.get("capacity_kg") is not None else ("Non précisée" if lang=="FR" else "Not specified")))
                 st.write(t["price"]+": "+(format_currency(r["currency"],float(r["rate_per_kg"]))+"/kg" if r.get("rate_per_kg") is not None else ("À convenir" if lang=="FR" else "Contact traveller")))
-                render_traveller_contact(r,message_language)
+                render_traveller_contact(r)
 
 elif page == "professionals":
     st.markdown("## 🚚 Professionnels du transport" if lang == "FR" else "## 🚚 Professional transport companies")
@@ -827,7 +830,6 @@ elif page == "find_carrier":
     origin,destination,origin_city,destination_city=select_route("find_carrier")
     kg=st.number_input(t["parcel_kg"],min_value=.1,step=.5)
     dates=[st.date_input("Date 1 (required)",value=None),st.date_input("Date 2 (optional)",value=None),st.date_input("Date 3 (optional)",value=None)]
-    message_language = choose_message_language("find_carrier")
     go=st.button(t["search"],type="primary",use_container_width=True)
     if go:
         search_dates={d.isoformat() for d in dates if d}
@@ -846,8 +848,7 @@ elif page == "find_carrier":
             st.session_state["find_carrier_results"] = {
                 "rows": rows,
                 "origin": origin,
-                "destination": destination,
-                "message_language": message_language
+                "destination": destination
             }
 
     # Keep search results on screen across Streamlit reruns so opening trust
@@ -865,7 +866,7 @@ elif page == "find_carrier":
                 st.write(r["travel_date"],r.get("travel_time") or "")
                 st.write(t["available"]+": "+(str(r["capacity_kg"])+" kg" if r.get("capacity_kg") is not None else "Not specified"))
                 st.write(t["price"]+": "+(format_currency(r["currency"],float(r["rate_per_kg"]))+"/kg" if r.get("rate_per_kg") is not None else "Contact traveller"))
-                render_traveller_contact(r,saved_results["message_language"])
+                render_traveller_contact(r)
 
 elif page == "find_parcel":
     st.markdown(f'<div class="section">{t["find_parcel"]}</div>',unsafe_allow_html=True)
