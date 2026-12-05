@@ -420,7 +420,7 @@ elif page == "weekly_travellers":
                 st.write(("Date du voyage : " if lang=="FR" else "Travel date: ")+str(r.get("travel_date",""))+" "+str(r.get("travel_time") or ""))
                 st.write(t["available"]+": "+(str(r.get("capacity_kg"))+" kg" if r.get("capacity_kg") is not None else ("Non précisée" if lang=="FR" else "Not specified")))
                 st.write(t["price"]+": "+(format_currency(r["currency"],float(r["rate_per_kg"]))+"/kg" if r.get("rate_per_kg") is not None else ("À convenir" if lang=="FR" else "Contact traveller")))
-                st.link_button(t["contact"],wa(r["phone"],contact_message("traveller",message_language)),key="weekly_traveller_contact_"+str(r.get("id")))
+                render_traveller_contact(r,message_language)
 
 elif page == "professionals":
     st.markdown("## 🚚 Professionnels du transport" if lang == "FR" else "## 🚚 Professional transport companies")
