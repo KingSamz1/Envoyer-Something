@@ -502,7 +502,7 @@ elif page == "professionals":
             p_consent = st.checkbox("J’autorise EnvoyerSomething à afficher les coordonnées professionnelles fournies." if lang == "FR" else "I authorise EnvoyerSomething to display the business contact details supplied.")
             p_submit = st.form_submit_button("Soumettre l’entreprise pour approbation" if lang == "FR" else "Submit company for approval", use_container_width=True)
         if p_submit:
-            if not all([company.strip(), contact_person.strip(), valid_phone(company_phone), company_email.strip(), p_origin_city.strip(), p_destination_city.strip(), p_consent, p_days]) or not re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", company_email.strip()) or p_price <= 0 or p_capacity <= 0:
+            if not all([company.strip(), contact_person.strip(), valid_phone(company_phone), company_email.strip(), p_origin_city.strip(), p_destination_city.strip(), p_consent, p_days]) or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", company_email.strip()) or p_price <= 0 or p_capacity <= 0:
                 st.error("Veuillez fournir une adresse e-mail valide, remplir les champs obligatoires, indiquer un tarif et une capacité, puis choisir les jours de départ." if lang == "FR" else "Enter a valid email address, complete the required fields, enter a price and capacity, and select dispatch days.")
             elif not route_active(p_origin,p_destination):
                 st.error(t["route_error"])
