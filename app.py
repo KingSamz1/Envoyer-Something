@@ -665,7 +665,7 @@ elif page == "admin":
             with run_col:
                 if st.button("Exécuter le nettoyage de test" if lang=="FR" else "Run isolated retention test",key="run_retention_test",disabled=open_test_rows==0,use_container_width=True):
                     try:
-                        test_result = sb.functions.invoke("expire-traveller-personal-data",invoke_options={"body":{"test_mode":True}})
+                        test_result = sb.functions.invoke("expire-traveller-personal-data",invoke_options={"body":{"test_mode":True},"headers":{"Authorization":"Bearer "+st.session_state.admin_access_token,"apikey":SUPABASE_PUBLISHABLE_KEY}})
                         test_data = getattr(test_result,"data",test_result)
                         st.session_state["retention_test_last_result"] = test_data
                         sb.table("envoyersomething_admin_audit").insert({"action":"retention_test_run","entity":"traveller_retention_test","record_id":"test-run","details":test_data if isinstance(test_data,dict) else {"result":str(test_data)}}).execute()
