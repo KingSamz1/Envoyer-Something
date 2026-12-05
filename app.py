@@ -615,6 +615,24 @@ elif page == "admin":
                     with link_b:
                         if photo_url: st.link_button("Ouvrir la photo de profil" if lang=="FR" else "Open profile photo",photo_url,use_container_width=True)
                     st.caption("Statut : "+str(verification.get("status"))+" · Conservation jusqu’au "+str(verification.get("retention_until")))
+                    if verification.get("dispute_hold"):
+                        st.warning("Conservation suspendue : litige ouvert." if lang=="FR" else "Retention paused: dispute hold is active.")
+                    else:
+                        st.caption("Conservation automatique active ; suppression après la date limite si aucun litige n’est ouvert." if lang=="FR" else "Automatic retention is active; data is deleted after the deadline if no dispute is open.")
+                    dispute_note=st.text_input("Motif / note du litige" if lang=="FR" else "Dispute reason / note",key="dispute_note_"+str(verification["id"]),value=verification.get("dispute_note") or "")
+                    if verification.get("dispute_hold"):
+                        if st.button("Clôturer le litige et reprendre la conservation" if lang=="FR" else "Close dispute and resume retention",key="close_dispute_"+str(verification["id"]),use_container_width=True):
+                            sb.table("envoyersomething_traveller_verifications").update({"dispute_hold":False,"dispute_closed_at":datetime.utcnow().isoformat(),"dispute_note":dispute_note.strip() or None}).eq("id",verification["id"]).execute()
+                            sb.table("envoyersomething_admin_audit").insert({"action":"dispute_hold_released","entity":"traveller_verification","record_id":str(verification["id"]),"details":{"retention_until":str(verification.get("retention_until"))}}).execute()
+                            st.rerun()
+                    else:
+                        if st.button("Ouvrir un litige / suspendre la suppression" if lang=="FR" else "Open dispute / pause deletion",key="open_dispute_"+str(verification["id"]),use_container_width=True):
+                            if not dispute_note.strip():
+                                st.error("Ajoutez un motif avant d’ouvrir le litige." if lang=="FR" else "Enter a reason before opening a dispute.")
+                            else:
+                                sb.table("envoyersomething_traveller_verifications").update({"dispute_hold":True,"dispute_opened_at":datetime.utcnow().isoformat(),"dispute_note":dispute_note.strip()}).eq("id",verification["id"]).execute()
+                                sb.table("envoyersomething_admin_audit").insert({"action":"dispute_hold_opened","entity":"traveller_verification","record_id":str(verification["id"]),"details":{"retention_until":str(verification.get("retention_until"))}}).execute()
+                                st.rerun()
                     note=st.text_input("Note interne (facultatif)" if lang=="FR" else "Internal review note (optional)",key="verification_note_"+str(verification["id"]))
                     va,vr=st.columns(2)
                     with va:
