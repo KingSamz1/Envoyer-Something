@@ -82,7 +82,7 @@ Deno.serve(async (req: Request) => {
       event_type: "traveller_personal_data_deleted",
       verification_record_id: current.id,
       retention_until: current.retention_until,
-      document_objects_deleted: paths.length,
+      document_objects_deleted: testMode ? 0 : paths.length,
       acknowledgement_rows_deleted: ackCount ?? 0,
       is_test_run: testMode,
     });
