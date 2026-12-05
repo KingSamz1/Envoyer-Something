@@ -1,2 +1,5 @@
 [server]
 enableStaticServing = true
+
+[secrets]
+files = ["~/.streamlit/secrets.toml", "./.streamlit/secrets.toml", "/etc/secrets/secrets.toml"]
