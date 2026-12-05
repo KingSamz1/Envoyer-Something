@@ -133,10 +133,22 @@ def render_traveller_contact(listing, message_language):
     session_ref = st.session_state.setdefault("contact_session_reference", str(uuid4()))
     acknowledged = False
     try:
-        ack = sb.table("envoyersomething_contact_acknowledgements").select("id").eq("traveller_listing_id",listing_id).eq("session_reference",session_ref).maybe_single().execute().data
-        acknowledged = bool(ack)
-    except Exception:
-        st.error("Impossible de vérifier votre accord. Le contact reste masqué." if lang=="FR" else "Could not verify your acknowledgement. Contact remains hidden.")
+        # Use a normal list response instead of maybe_single(): this is more
+        # compatible across supabase-py/PostgREST versions and handles zero rows.
+        ack_response = (
+            sb.table("envoyersomething_contact_acknowledgements")
+            .select("id")
+            .eq("traveller_listing_id", listing_id)
+            .eq("session_reference", session_ref)
+            .limit(1)
+            .execute()
+        )
+        acknowledged = bool(ack_response.data)
+    except Exception as e:
+        st.error(
+            ("Impossible de vérifier votre accord. Le contact reste masqué. Détail : " if lang=="FR" else "Could not verify your acknowledgement. Contact remains hidden. Details: ")
+            + str(e)
+        )
         return
     if acknowledged:
         st.link_button(t["contact"],wa(listing["phone"],contact_message("traveller",message_language)),key="traveller_contact_"+listing_id)
