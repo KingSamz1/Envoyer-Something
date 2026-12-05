@@ -25,7 +25,7 @@ ACTIVE_ROUTES = [("FR", "GA"), ("GA", "FR"), ("GA", "ZA"), ("ZA", "GA")]
 
 T = {
 "FR": {
-"home":"Accueil","sender":"Publier un colis","carrier":"Publier un voyage","find_carrier":"Trouver un voyageur","find_parcel":"Trouver un colis","how":"Comment ça marche","ads":"Publicité",
+"home":"Accueil","sender":"Publier un colis","carrier":"Publier un voyage","professionals":"Professionnels du transport","find_carrier":"Trouver un voyageur","find_parcel":"Trouver un colis","how":"Comment ça marche","ads":"Publicité",
 "hero":"Votre colis trouve son voyage.","sub":"Une plateforme qui met en relation les expéditeurs et les voyageurs entre le Gabon, la France et l’Afrique du Sud.",
 "send":"J’ai un colis à envoyer","travel":"Je voyage et j’ai des kilos disponibles","name":"Nom complet","phone":"WhatsApp (avec indicatif pays)","weight":"Poids du colis (kg) — facultatif","recipient":"Nom du destinataire","recipient_phone":"WhatsApp du destinataire",
 "origin":"Pays de départ","origin_city":"Ville de départ","destination":"Pays de destination","destination_city":"Ville de destination","dates":"Dates d’envoi souhaitées (jusqu’à 3)","description":"Description du contenu","photo":"Photo du colis (facultatif)","offer":"Votre proposition par kg (facultatif)","currency":"Devise",
@@ -36,7 +36,7 @@ T = {
 "from":"De","to":"À","select_dates":"Sélectionnez au moins une date future.","custom_city":"Précisez la ville","route_error":"Ce trajet n’est pas encore activé.","parcel":"Colis","traveller":"Voyageur","listing_currency":"Devise du pays de départ"
 },
 "EN": {
-"home":"Home","sender":"List a parcel","carrier":"List a trip","find_carrier":"Find a traveller","find_parcel":"Find a parcel","how":"How it works","ads":"Advertising",
+"home":"Home","sender":"List a parcel","carrier":"List a trip","professionals":"Professional transport","find_carrier":"Find a traveller","find_parcel":"Find a parcel","how":"How it works","ads":"Advertising",
 "hero":"Every parcel finds its journey.","sub":"A platform connecting parcel senders and travellers between Gabon, France and South Africa.",
 "send":"I have a parcel to send","travel":"I am travelling with spare kilos","name":"Full name","phone":"WhatsApp (include country code)","weight":"Parcel weight (kg) — optional","recipient":"Recipient full name","recipient_phone":"Recipient WhatsApp",
 "origin":"Departure country","origin_city":"Departure city","destination":"Destination country","destination_city":"Destination city","dates":"Preferred sending dates (up to 3)","description":"Parcel contents description","photo":"Parcel photo (optional)","offer":"Your offer per kg (optional)","currency":"Currency",
