@@ -1,4 +1,5 @@
 import streamlit as st
+import re
 from supabase import create_client
 from datetime import date, datetime, timedelta
 from uuid import uuid4
@@ -486,7 +487,7 @@ elif page == "professionals":
             company = st.text_input("Nom de l’entreprise" if lang == "FR" else "Company name")
             contact_person = st.text_input("Personne responsable" if lang == "FR" else "Person in charge")
             company_phone = st.text_input("Téléphone / WhatsApp direct" if lang == "FR" else "Direct phone / WhatsApp", placeholder="+241... / +33... / +27...")
-            company_email = st.text_input("E-mail professionnel (facultatif)" if lang == "FR" else "Business email (optional)")
+            company_email = st.text_input("Adresse e-mail de l’entreprise (obligatoire)" if lang == "FR" else "Company email address (required)", placeholder="company@gmail.com")
             service_type = st.selectbox("Mode de transport" if lang == "FR" else "Transport mode", ["Aérien","Routier","Maritime","Multimodal","Autre"] if lang == "FR" else ["Air freight","Road freight","Sea freight","Multimodal","Other"])
             p_currency = currency_for(p_origin)
             p_price = st.number_input(("Tarif indicatif par kg ("+p_currency+")" if lang == "FR" else "Indicative price per kg ("+p_currency+")"), min_value=0.0, step=0.5)
@@ -501,15 +502,15 @@ elif page == "professionals":
             p_consent = st.checkbox("J’autorise EnvoyerSomething à afficher les coordonnées professionnelles fournies." if lang == "FR" else "I authorise EnvoyerSomething to display the business contact details supplied.")
             p_submit = st.form_submit_button("Soumettre l’entreprise pour approbation" if lang == "FR" else "Submit company for approval", use_container_width=True)
         if p_submit:
-            if not all([company.strip(), contact_person.strip(), valid_phone(company_phone), p_origin_city.strip(), p_destination_city.strip(), p_consent, p_days]) or p_price <= 0 or p_capacity <= 0:
-                st.error("Veuillez remplir les champs obligatoires, indiquer un tarif et une capacité, puis choisir les jours de départ." if lang == "FR" else "Complete the required fields, enter a price and capacity, and select dispatch days.")
+            if not all([company.strip(), contact_person.strip(), valid_phone(company_phone), company_email.strip(), p_origin_city.strip(), p_destination_city.strip(), p_consent, p_days]) or not re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", company_email.strip()) or p_price <= 0 or p_capacity <= 0:
+                st.error("Veuillez fournir une adresse e-mail valide, remplir les champs obligatoires, indiquer un tarif et une capacité, puis choisir les jours de départ." if lang == "FR" else "Enter a valid email address, complete the required fields, enter a price and capacity, and select dispatch days.")
             elif not route_active(p_origin,p_destination):
                 st.error(t["route_error"])
             else:
                 try:
                     payload = {
                         "company_name": company.strip(), "contact_person": contact_person.strip(),
-                        "contact_phone": company_phone.strip(), "contact_email": company_email.strip() or None,
+                        "contact_phone": company_phone.strip(), "contact_email": company_email.strip().lower(),
                         "origin_country": p_origin, "destination_country": p_destination,
                         "origin_city": p_origin_city.strip(), "destination_city": p_destination_city.strip(),
                         "transport_mode": service_type, "price_per_kg": p_price, "currency": p_currency,
