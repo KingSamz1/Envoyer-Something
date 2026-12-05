@@ -455,7 +455,6 @@ elif page == "weekly_travellers":
     end=date.fromordinal(start.toordinal()+6)
     st.caption(("Période : du " if lang=="FR" else "Date range: ")+start.strftime("%d/%m/%Y")+" – "+end.strftime("%d/%m/%Y"))
     origin,destination,_,_=select_route("weekly_travellers")
-    message_language = choose_message_language("weekly_travellers")
     go=st.button("Rechercher les voyageurs" if lang=="FR" else "Search travellers",key="weekly_travellers_go",type="primary",use_container_width=True)
     if go:
         rows=[]
