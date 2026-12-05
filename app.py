@@ -635,7 +635,7 @@ elif page == "admin":
                             created_listing_ids.append(listing_id)
                             verification_payload = {
                                 "traveller_listing_id":listing_id,
-                                "document_type":"TEST FIXTURE — NO REAL DOCUMENT",
+                                "document_type":"passport",
                                 "document_object_path":"__retention_test__/no-real-document-"+suffix.lower()+".jpg",
                                 "document_mime_type":"image/jpeg",
                                 "document_size_bytes":1,
