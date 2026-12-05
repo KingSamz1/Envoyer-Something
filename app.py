@@ -215,8 +215,8 @@ def upload_private_verification(path, data, mime):
     if not data or len(data) > 8 * 1024 * 1024:
         raise ValueError("Each verification file must be between 1 byte and 8 MB.")
     signatures = {
-        "image/jpeg": data.startswith(b"\\xff\\xd8\\xff"),
-        "image/png": data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"),
+        "image/jpeg": data.startswith(b"\xff\xd8\xff"),
+        "image/png": data.startswith(b"\x89PNG\r\n\x1a\n"),
         "image/webp": len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP",
         "application/pdf": data.startswith(b"%PDF-")
     }
