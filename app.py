@@ -167,10 +167,10 @@ def select_route(prefix):
     c1,c2 = st.columns(2)
     with c1:
         available_origins = list(dict.fromkeys(route[0] for route in ACTIVE_ROUTES))
-        origin = st.selectbox(t["origin"], available_origins, format_func=lambda x:f'{flag(x)} {country_name(x)}', key=prefix+"_origin")
+        origin = st.selectbox(t["origin"], available_origins, format_func=lambda x:f'{flag(x)} {country_name(x)}', key=prefix+"_origin", on_change=reset_origin_cities, args=(prefix,))
     with c2:
         available_destinations = [destination for route_origin, destination in ACTIVE_ROUTES if route_origin == origin]
-        destination = st.selectbox(t["destination"], available_destinations, format_func=lambda x:f'{flag(x)} {country_name(x)}', key=prefix+"_destination_"+origin)
+        destination = st.selectbox(t["destination"], available_destinations, format_func=lambda x:f'{flag(x)} {country_name(x)}', key=prefix+"_destination_"+origin, on_change=reset_destination_cities, args=(prefix,))
     c3,c4 = st.columns(2)
     with c3: origin_city = city_selector(origin,t["origin_city"],prefix+"_origin_city_"+origin)
     with c4: destination_city = city_selector(destination,t["destination_city"],prefix+"_destination_city_"+destination)
@@ -335,12 +335,12 @@ elif page == "professionals":
     st.caption("Les entreprises peuvent publier leurs services de groupage sur les quatre trajets actifs. Les annonces restent en attente d’approbation avant leur publication." if lang == "FR" else "Companies can publish groupage services on the four active routes. Listings remain pending approval before publication.")
     tab_list, tab_search = st.tabs(["Publier une offre" if lang == "FR" else "Publish an offer", "Trouver un transporteur" if lang == "FR" else "Find a logistics company"])
     with tab_list:
+        p_origin,p_destination,p_origin_city,p_destination_city = select_route("professional_groupage")
         with st.form("professional_groupage_form"):
             company = st.text_input("Nom de l’entreprise" if lang == "FR" else "Company name")
             contact_person = st.text_input("Personne responsable" if lang == "FR" else "Person in charge")
             company_phone = st.text_input("Téléphone / WhatsApp direct" if lang == "FR" else "Direct phone / WhatsApp", placeholder="+241... / +33... / +27...")
             company_email = st.text_input("E-mail professionnel (facultatif)" if lang == "FR" else "Business email (optional)")
-            p_origin,p_destination,p_origin_city,p_destination_city = select_route("professional_groupage")
             service_type = st.selectbox("Mode de transport" if lang == "FR" else "Transport mode", ["Aérien","Routier","Maritime","Multimodal","Autre"] if lang == "FR" else ["Air freight","Road freight","Sea freight","Multimodal","Other"])
             p_currency = currency_for(p_origin)
             p_price = st.number_input(("Tarif indicatif par kg ("+p_currency+")" if lang == "FR" else "Indicative price per kg ("+p_currency+")"), min_value=0.0, step=0.5)
