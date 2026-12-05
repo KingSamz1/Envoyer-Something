@@ -787,24 +787,39 @@ elif page == "find_carrier":
         search_dates={d.isoformat() for d in dates if d}
         if not search_dates:
             st.warning(t["select_dates"])
+            st.session_state.pop("find_carrier_results",None)
         elif not route_active(origin,destination):
             st.warning(t["route_error"])
+            st.session_state.pop("find_carrier_results",None)
         else:
             rows=[r for r in active("envoyersomething_travellers")
                   if r.get("origin_country")==origin and r.get("destination_country")==destination
                   and (r.get("capacity_kg") is None or float(r["capacity_kg"])>=kg) and r["travel_date"] in search_dates
                   and (not origin_city or r.get("origin_city")==origin_city)
                   and (not destination_city or r.get("destination_city")==destination_city)]
-            st.markdown(f'### {t["matches"]} ({len(rows)})')
-            if not rows:st.info(t["none"])
-            for r in rows:
-                with st.container(border=True):
-                    st.subheader("✈️ "+r["name"])
-                    st.write(f'{flag(origin)} {r.get("origin_city")} → {flag(destination)} {r.get("destination_city")}')
-                    st.write(r["travel_date"],r.get("travel_time") or "")
-                    st.write(t["available"]+": "+(str(r["capacity_kg"])+" kg" if r.get("capacity_kg") is not None else "Not specified"))
-                    st.write(t["price"]+": "+(format_currency(r["currency"],float(r["rate_per_kg"]))+"/kg" if r.get("rate_per_kg") is not None else "Contact traveller"))
-                    render_traveller_contact(r,message_language)
+            st.session_state["find_carrier_results"] = {
+                "rows": rows,
+                "origin": origin,
+                "destination": destination,
+                "message_language": message_language
+            }
+
+    # Keep search results on screen across Streamlit reruns so opening trust
+    # information does not erase the results before the acknowledgement panel renders.
+    saved_results = st.session_state.get("find_carrier_results")
+    if saved_results:
+        rows = saved_results["rows"]
+        st.markdown(f'### {t["matches"]} ({len(rows)})')
+        if not rows:
+            st.info(t["none"])
+        for r in rows:
+            with st.container(border=True):
+                st.subheader("✈️ "+r["name"])
+                st.write(f'{flag(saved_results["origin"])} {r.get("origin_city")} → {flag(saved_results["destination"])} {r.get("destination_city")}')
+                st.write(r["travel_date"],r.get("travel_time") or "")
+                st.write(t["available"]+": "+(str(r["capacity_kg"])+" kg" if r.get("capacity_kg") is not None else "Not specified"))
+                st.write(t["price"]+": "+(format_currency(r["currency"],float(r["rate_per_kg"]))+"/kg" if r.get("rate_per_kg") is not None else "Contact traveller"))
+                render_traveller_contact(r,saved_results["message_language"])
 
 elif page == "find_parcel":
     st.markdown(f'<div class="section">{t["find_parcel"]}</div>',unsafe_allow_html=True)
