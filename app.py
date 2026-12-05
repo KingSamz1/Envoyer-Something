@@ -131,10 +131,41 @@ def contact_message(kind, message_language):
 def render_traveller_contact(listing, message_language):
     listing_id = str(listing["id"])
     session_ref = st.session_state.setdefault("contact_session_reference", str(uuid4()))
+
+    # Read the moderation status before considering any saved acknowledgement.
+    # A previously acknowledged sender must never bypass a later rejection.
+    try:
+        verification_response = (
+            sb.table("envoyersomething_traveller_verifications")
+            .select("status")
+            .eq("traveller_listing_id", listing_id)
+            .limit(1)
+            .execute()
+        )
+        verification = verification_response.data[0] if verification_response.data else None
+    except Exception as e:
+        st.error(
+            ("Impossible de vérifier le statut des documents. Le contact reste masqué. Détail : " if lang=="FR" else "Could not check document status. Contact remains hidden. Details: ")
+            + str(e)
+        )
+        return
+
+    verification_status = (verification or {}).get("status", "unverified")
+    is_reviewed = verification_status == "reviewed"
+    is_rejected = verification_status == "rejected"
+
+    if is_reviewed:
+        st.success("✓ Documents vérifiés par l’équipe EnvoyerSomething" if lang=="FR" else "✓ Documents reviewed by EnvoyerSomething")
+        st.caption("La vérification des documents ne garantit ni l’identité absolue ni la bonne exécution du transport." if lang=="FR" else "Document review does not guarantee identity with certainty or successful delivery.")
+    else:
+        st.warning("⚠ Non vérifié — les documents n’ont pas encore été approuvés par notre équipe." if lang=="FR" else "⚠ Unverified — the documents have not yet been approved by our team.")
+
+    if is_rejected:
+        st.error("Les documents soumis ont été rejetés. Le contact reste indisponible." if lang=="FR" else "The submitted documents were rejected. Contact remains unavailable.")
+        return
+
     acknowledged = False
     try:
-        # Use a normal list response instead of maybe_single(): this is more
-        # compatible across supabase-py/PostgREST versions and handles zero rows.
         ack_response = (
             sb.table("envoyersomething_contact_acknowledgements")
             .select("id")
@@ -150,28 +181,25 @@ def render_traveller_contact(listing, message_language):
             + str(e)
         )
         return
+
     if acknowledged:
         st.link_button(t["contact"],wa(listing["phone"],contact_message("traveller",message_language)),key="traveller_contact_"+listing_id)
         return
+
     opened_key = "trust_info_open_"+listing_id
     if not st.session_state.get(opened_key,False):
         if st.button("Voir les informations de confiance et de sécurité" if lang=="FR" else "View trust and safety information",key="view_trust_"+listing_id,use_container_width=True):
             st.session_state[opened_key]=True
             st.rerun()
         return
-    try:
-        verification=sb.table("envoyersomething_traveller_verifications").select("status").eq("traveller_listing_id",listing_id).maybe_single().execute().data
-    except Exception:
-        verification=None
-    if verification and verification.get("status")=="reviewed":
-        st.success("Documents examinés par l’équipe EnvoyerSomething. Cela ne constitue pas une garantie de livraison." if lang=="FR" else "Documents reviewed by the EnvoyerSomething team. This is not a delivery guarantee.")
-    elif verification and verification.get("status")=="submitted":
-        st.info("Documents reçus et contrôles automatiques de complétude effectués. L’identité n’a pas été authentifiée par un service KYC." if lang=="FR" else "Documents received and automatic completeness checks completed. Identity has not been authenticated by a KYC provider.")
-    elif verification and verification.get("status")=="rejected":
-        st.warning("Les documents soumis ont été rejetés. Ne poursuivez pas le contact." if lang=="FR" else "Submitted documents were rejected. Do not proceed with contact.")
-        return
+
+    if is_reviewed:
+        st.info("Les documents ont été examinés par l’équipe EnvoyerSomething. Cela ne constitue pas une garantie de livraison." if lang=="FR" else "The documents have been reviewed by EnvoyerSomething. This is not a guarantee of delivery.")
+    elif verification_status == "submitted":
+        st.warning("Documents reçus : seuls les contrôles automatiques de complétude ont été effectués. L’identité n’a pas été authentifiée et les documents n’ont pas encore été approuvés par un administrateur." if lang=="FR" else "Documents received: only automatic completeness checks have been performed. Identity has not been authenticated and the documents have not yet been approved by an administrator.")
     else:
-        st.warning("Aucun dossier de vérification n’est disponible pour cette annonce. Faites preuve de prudence." if lang=="FR" else "No verification record is available for this listing. Exercise caution.")
+        st.warning("Aucun dossier de vérification approuvé n’est disponible pour cette annonce. Faites preuve de prudence et vérifiez les informations avant tout paiement ou remise de colis." if lang=="FR" else "No approved verification record is available for this listing. Exercise caution and check details before paying or handing over a parcel.")
+
     st.warning(t["safety"])
     ack_key="trust_ack_checkbox_"+listing_id
     accepted=st.checkbox("J’ai lu ces informations et je comprends les précautions à prendre avant tout accord." if lang=="FR" else "I have read this information and understand the precautions to take before making an agreement.",key=ack_key)
@@ -186,8 +214,8 @@ def render_traveller_contact(listing, message_language):
                     "acknowledgement_version":"2026-12-05-v1"
                 }).execute()
                 st.rerun()
-            except Exception:
-                st.error("Votre accord n’a pas pu être enregistré. Le contact reste masqué." if lang=="FR" else "Your acknowledgement could not be recorded. Contact remains hidden.")
+            except Exception as e:
+                st.error(("Votre accord n’a pas pu être enregistré. Le contact reste masqué. Détail : " if lang=="FR" else "Your acknowledgement could not be recorded. Contact remains hidden. Details: ") + str(e))
 
 def active(table):
     return sb.table(table).select("*").eq("status","active").gte("expires_on",date.today().isoformat()).order("created_at",desc=True).execute().data or []
