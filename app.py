@@ -596,7 +596,87 @@ elif page == "admin":
                 for key in ("admin_access_token","admin_refresh_token","admin_user_id","admin_email","admin_login_at"):
                     st.session_state.pop(key,None)
                 st.rerun()
-        st.caption("L’accès est authentifié par Supabase Auth et limité aux e-mails autorisés dans les secrets du serveur. Chaque navigateur possède sa propre session." if lang=="FR" else "Access is authenticated by Supabase Auth and limited to emails authorised in server secrets. Each browser has its own session.")
+        st.caption("L’accès est authentifié par Supabase Auth et limité aux e-mails autorisés dans les secrets du serveur. Chaque navigateur possède sa propre session." if lang=="FR" else "Access is authenticated by Supabase Auth and limited to emails authorised in server secrets.")
+
+        # Test-only retention simulator. It creates clearly labelled, inactive
+        # dummy records and invokes the same Edge Function in isolated test mode.
+        st.markdown("### 🧪 Test de conservation automatique" if lang=="FR" else "### 🧪 Automatic retention test")
+        st.warning("TEST UNIQUEMENT : crée deux voyageurs fictifs expirés. Le test ne modifie ni ne supprime les vrais voyageurs et ne touche aucun fichier du stockage." if lang=="FR" else "TEST ONLY: creates two expired fictional travellers. The test does not modify or delete real travellers and never touches stored files.")
+        try:
+            test_rows = sb.table("envoyersomething_traveller_verifications").select("id,dispute_hold,retention_until,traveller_listing_id").eq("retention_test_record",True).execute().data or []
+            open_test_rows = len(test_rows)
+            st.caption(("Dossiers fictifs encore présents : " if lang=="FR" else "Dummy test records still present: ")+str(open_test_rows))
+            create_col, run_col = st.columns(2)
+            with create_col:
+                if st.button("Créer les deux dossiers fictifs" if lang=="FR" else "Create two dummy records",key="create_retention_test_fixtures",disabled=open_test_rows>0,use_container_width=True):
+                    created_listing_ids = []
+                    try:
+                        past_day = (date.today()-timedelta(days=31)).isoformat()
+                        expired_on = (date.today()-timedelta(days=1)).isoformat()
+                        for suffix, hold in [("AUTO-DELETE",False),("DISPUTE-HOLD",True)]:
+                            listing_payload = {
+                                "name":"[TEST ONLY] EnvoyerSomething "+suffix,
+                                "phone":"+00000000000",
+                                "capacity_kg":10,
+                                "destination":"Libreville",
+                                "travel_date":past_day,
+                                "travel_time":"12:00:00",
+                                "rate_per_kg":None,
+                                "currency":"ZAR",
+                                "status":"inactive",
+                                "expires_on":expired_on,
+                                "origin_country":"ZA",
+                                "origin_city":"Johannesburg",
+                                "destination_country":"GA",
+                                "destination_city":"Libreville"
+                            }
+                            listing_result = sb.table("envoyersomething_travellers").insert(listing_payload).execute()
+                            listing_id = listing_result.data[0]["id"]
+                            created_listing_ids.append(listing_id)
+                            verification_payload = {
+                                "traveller_listing_id":listing_id,
+                                "document_type":"TEST FIXTURE — NO REAL DOCUMENT",
+                                "document_object_path":"__retention_test__/no-real-document-"+suffix.lower()+".jpg",
+                                "document_mime_type":"image/jpeg",
+                                "document_size_bytes":1,
+                                "profile_photo_object_path":"__retention_test__/no-real-photo-"+suffix.lower()+".jpg",
+                                "profile_photo_mime_type":"image/jpeg",
+                                "profile_photo_size_bytes":1,
+                                "next_of_kin_name":"TEST ONLY — NOT A REAL PERSON",
+                                "next_of_kin_phone":"+00000000000",
+                                "status":"submitted",
+                                "automatic_checks":{"test_fixture":True,"no_real_files":True},
+                                "consent_at":datetime.utcnow().isoformat(),
+                                "retention_until":expired_on,
+                                "dispute_hold":hold,
+                                "dispute_opened_at":datetime.utcnow().isoformat() if hold else None,
+                                "dispute_note":"TEST ONLY — dispute hold simulation" if hold else None,
+                                "retention_test_record":True
+                            }
+                            sb.table("envoyersomething_traveller_verifications").insert(verification_payload).execute()
+                        sb.table("envoyersomething_admin_audit").insert({"action":"retention_test_fixtures_created","entity":"traveller_retention_test","record_id":"test-batch","details":{"count":2,"created_listing_ids":created_listing_ids}}).execute()
+                        st.success("Deux dossiers fictifs expirés créés : un sans litige et un avec litige." if lang=="FR" else "Two expired dummy records created: one without a dispute and one protected by a dispute hold.")
+                        st.rerun()
+                    except Exception as test_error:
+                        for listing_id in created_listing_ids:
+                            try: sb.table("envoyersomething_travellers").delete().eq("id",listing_id).execute()
+                            except Exception: pass
+                        st.error(("Création des dossiers de test impossible : " if lang=="FR" else "Could not create test fixtures: ")+str(test_error))
+            with run_col:
+                if st.button("Exécuter le nettoyage de test" if lang=="FR" else "Run isolated retention test",key="run_retention_test",disabled=open_test_rows==0,use_container_width=True):
+                    try:
+                        test_result = sb.functions.invoke("expire-traveller-personal-data",invoke_options={"body":{"test_mode":True}})
+                        test_data = getattr(test_result,"data",test_result)
+                        st.session_state["retention_test_last_result"] = test_data
+                        sb.table("envoyersomething_admin_audit").insert({"action":"retention_test_run","entity":"traveller_retention_test","record_id":"test-run","details":test_data if isinstance(test_data,dict) else {"result":str(test_data)}}).execute()
+                        st.success(("Résultat du test : " if lang=="FR" else "Test result: ")+str(test_data))
+                        st.rerun()
+                    except Exception as test_error:
+                        st.error(("Échec du test de conservation : " if lang=="FR" else "Retention test failed: ")+str(test_error))
+            if st.session_state.get("retention_test_last_result"):
+                st.json(st.session_state["retention_test_last_result"])
+        except Exception as test_setup_error:
+            st.error(("Le module de test nécessite la migration de conservation dans la base Database : " if lang=="FR" else "The test module requires the retention migration in the Database project: ")+str(test_setup_error))
         st.markdown("### Vérifications des voyageurs" if lang=="FR" else "### Traveller verification reviews")
         try:
             verifications=sb.table("envoyersomething_traveller_verifications").select("*").order("submitted_at",desc=True).limit(100).execute().data or []
