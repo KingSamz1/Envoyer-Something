@@ -285,7 +285,9 @@ def cleanup():
     try:
         today = date.today().isoformat()
         sb.table("envoyersomething_parcels").delete().lt("expires_on",today).execute()
-        sb.table("envoyersomething_travellers").delete().lt("expires_on",today).execute()
+        # Keep expired traveller rows while their private verification records may
+        # still be within the 30-day retention period. Scheduled secure deletion
+        # will be added in the later retention phase.
     except Exception:
         pass
 cleanup()
