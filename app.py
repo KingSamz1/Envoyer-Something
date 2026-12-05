@@ -128,6 +128,55 @@ def contact_message(kind, message_language):
     }
     return messages[kind]["FR" if message_language == "Français" else "EN"]
 
+def render_traveller_contact(listing, message_language):
+    listing_id = str(listing["id"])
+    session_ref = st.session_state.setdefault("contact_session_reference", str(uuid4()))
+    acknowledged = False
+    try:
+        ack = sb.table("envoyersomething_contact_acknowledgements").select("id").eq("traveller_listing_id",listing_id).eq("session_reference",session_ref).maybe_single().execute().data
+        acknowledged = bool(ack)
+    except Exception:
+        st.error("Impossible de vérifier votre accord. Le contact reste masqué." if lang=="FR" else "Could not verify your acknowledgement. Contact remains hidden.")
+        return
+    if acknowledged:
+        st.link_button(t["contact"],wa(listing["phone"],contact_message("traveller",message_language)),key="traveller_contact_"+listing_id)
+        return
+    opened_key = "trust_info_open_"+listing_id
+    if not st.session_state.get(opened_key,False):
+        if st.button("Voir les informations de confiance et de sécurité" if lang=="FR" else "View trust and safety information",key="view_trust_"+listing_id,use_container_width=True):
+            st.session_state[opened_key]=True
+            st.rerun()
+        return
+    try:
+        verification=sb.table("envoyersomething_traveller_verifications").select("status").eq("traveller_listing_id",listing_id).maybe_single().execute().data
+    except Exception:
+        verification=None
+    if verification and verification.get("status")=="reviewed":
+        st.success("Documents examinés par l’équipe EnvoyerSomething. Cela ne constitue pas une garantie de livraison." if lang=="FR" else "Documents reviewed by the EnvoyerSomething team. This is not a delivery guarantee.")
+    elif verification and verification.get("status")=="submitted":
+        st.info("Documents reçus et contrôles automatiques de complétude effectués. L’identité n’a pas été authentifiée par un service KYC." if lang=="FR" else "Documents received and automatic completeness checks completed. Identity has not been authenticated by a KYC provider.")
+    elif verification and verification.get("status")=="rejected":
+        st.warning("Les documents soumis ont été rejetés. Ne poursuivez pas le contact." if lang=="FR" else "Submitted documents were rejected. Do not proceed with contact.")
+        return
+    else:
+        st.warning("Aucun dossier de vérification n’est disponible pour cette annonce. Faites preuve de prudence." if lang=="FR" else "No verification record is available for this listing. Exercise caution.")
+    st.warning(t["safety"])
+    ack_key="trust_ack_checkbox_"+listing_id
+    accepted=st.checkbox("J’ai lu ces informations et je comprends les précautions à prendre avant tout accord." if lang=="FR" else "I have read this information and understand the precautions to take before making an agreement.",key=ack_key)
+    if st.button("J’accepte et souhaite afficher le contact" if lang=="FR" else "I acknowledge and want to reveal contact",key="ack_reveal_"+listing_id,use_container_width=True):
+        if not accepted:
+            st.error("Veuillez cocher la case de confirmation." if lang=="FR" else "Please tick the acknowledgement checkbox.")
+        else:
+            try:
+                sb.table("envoyersomething_contact_acknowledgements").insert({
+                    "traveller_listing_id":listing_id,
+                    "session_reference":session_ref,
+                    "acknowledgement_version":"2026-12-05-v1"
+                }).execute()
+                st.rerun()
+            except Exception:
+                st.error("Votre accord n’a pas pu être enregistré. Le contact reste masqué." if lang=="FR" else "Your acknowledgement could not be recorded. Contact remains hidden.")
+
 def active(table):
     return sb.table(table).select("*").eq("status","active").gte("expires_on",date.today().isoformat()).order("created_at",desc=True).execute().data or []
 
@@ -733,7 +782,7 @@ elif page == "find_carrier":
                     st.write(r["travel_date"],r.get("travel_time") or "")
                     st.write(t["available"]+": "+(str(r["capacity_kg"])+" kg" if r.get("capacity_kg") is not None else "Not specified"))
                     st.write(t["price"]+": "+(format_currency(r["currency"],float(r["rate_per_kg"]))+"/kg" if r.get("rate_per_kg") is not None else "Contact traveller"))
-                    st.link_button(t["contact"],wa(r["phone"],contact_message("traveller",message_language)))
+                    render_traveller_contact(r,message_language)
 
 elif page == "find_parcel":
     st.markdown(f'<div class="section">{t["find_parcel"]}</div>',unsafe_allow_html=True)
