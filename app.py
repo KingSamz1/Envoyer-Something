@@ -25,7 +25,7 @@ ACTIVE_ROUTES = [("FR", "GA"), ("GA", "FR"), ("GA", "ZA"), ("ZA", "GA")]
 
 T = {
 "FR": {
-"home":"Accueil","sender":"Publier un colis","carrier":"Publier un voyage","professionals":"Professionnels du transport","find_carrier":"Trouver un voyageur","find_parcel":"Trouver un colis","how":"Comment ça marche","ads":"Publicité",
+"home":"Accueil","sender":"Publier un colis","carrier":"Publier un voyage","professionals":"Professionnels du transport","admin":"Administration","find_carrier":"Trouver un voyageur","find_parcel":"Trouver un colis","how":"Comment ça marche","ads":"Publicité",
 "hero":"Votre colis trouve son voyage.","sub":"Une plateforme qui met en relation les expéditeurs et les voyageurs entre le Gabon, la France et l’Afrique du Sud.",
 "send":"J’ai un colis à envoyer","travel":"Je voyage et j’ai des kilos disponibles","name":"Nom complet","phone":"WhatsApp (avec indicatif pays)","weight":"Poids du colis (kg) — facultatif","recipient":"Nom du destinataire","recipient_phone":"WhatsApp du destinataire",
 "origin":"Pays de départ","origin_city":"Ville de départ","destination":"Pays de destination","destination_city":"Ville de destination","dates":"Dates d’envoi souhaitées (jusqu’à 3)","description":"Description du contenu","photo":"Photo du colis (facultatif)","offer":"Votre proposition par kg (facultatif)","currency":"Devise",
@@ -36,7 +36,7 @@ T = {
 "from":"De","to":"À","select_dates":"Sélectionnez au moins une date future.","custom_city":"Précisez la ville","route_error":"Ce trajet n’est pas encore activé.","parcel":"Colis","traveller":"Voyageur","listing_currency":"Devise du pays de départ"
 },
 "EN": {
-"home":"Home","sender":"List a parcel","carrier":"List a trip","professionals":"Professional transport","find_carrier":"Find a traveller","find_parcel":"Find a parcel","how":"How it works","ads":"Advertising",
+"home":"Home","sender":"List a parcel","carrier":"List a trip","professionals":"Professional transport","admin":"Admin","find_carrier":"Find a traveller","find_parcel":"Find a parcel","how":"How it works","ads":"Advertising",
 "hero":"Every parcel finds its journey.","sub":"A platform connecting parcel senders and travellers between Gabon, France and South Africa.",
 "send":"I have a parcel to send","travel":"I am travelling with spare kilos","name":"Full name","phone":"WhatsApp (include country code)","weight":"Parcel weight (kg) — optional","recipient":"Recipient full name","recipient_phone":"Recipient WhatsApp",
 "origin":"Departure country","origin_city":"Departure city","destination":"Destination country","destination_city":"Destination city","dates":"Preferred sending dates (up to 3)","description":"Parcel contents description","photo":"Parcel photo (optional)","offer":"Your offer per kg (optional)","currency":"Currency",
@@ -145,6 +145,17 @@ def optional_positive_number(label, key, placeholder="Optional"):
         st.error("Enter a valid number, or leave this field blank.")
         return -1
 
+def reset_origin_cities(prefix):
+    for code in COUNTRIES:
+        for role in ("origin_city_", "destination_city_"):
+            st.session_state.pop(prefix+role+code, None)
+            st.session_state.pop(prefix+role+code+"_custom", None)
+
+def reset_destination_cities(prefix):
+    for code in COUNTRIES:
+        st.session_state.pop(prefix+"destination_city_"+code, None)
+        st.session_state.pop(prefix+"destination_city_"+code+"_custom", None)
+
 def city_selector(country_code, label, key):
     cities = COUNTRIES[country_code]["cities"]
     city = st.selectbox(label, cities, key=key)
@@ -156,10 +167,10 @@ def select_route(prefix):
     c1,c2 = st.columns(2)
     with c1:
         available_origins = list(dict.fromkeys(route[0] for route in ACTIVE_ROUTES))
-        origin = st.selectbox(t["origin"], available_origins, format_func=lambda x:f'{flag(x)} {country_name(x)}', key=prefix+"_origin")
+        origin = st.selectbox(t["origin"], available_origins, format_func=lambda x:f'{flag(x)} {country_name(x)}', key=prefix+"_origin", on_change=reset_origin_cities, args=(prefix,))
     with c2:
         available_destinations = [destination for route_origin, destination in ACTIVE_ROUTES if route_origin == origin]
-        destination = st.selectbox(t["destination"], available_destinations, format_func=lambda x:f'{flag(x)} {country_name(x)}', key=prefix+"_destination_"+origin)
+        destination = st.selectbox(t["destination"], available_destinations, format_func=lambda x:f'{flag(x)} {country_name(x)}', key=prefix+"_destination_"+origin, on_change=reset_destination_cities, args=(prefix,))
     c3,c4 = st.columns(2)
     with c3: origin_city = city_selector(origin,t["origin_city"],prefix+"_origin_city_"+origin)
     with c4: destination_city = city_selector(destination,t["destination_city"],prefix+"_destination_city_"+destination)
@@ -177,7 +188,7 @@ def cleanup():
         pass
 cleanup()
 
-keys = ["home","sender","carrier","professionals","how","ads"]
+keys = ["home","sender","carrier","professionals","how","ads","admin"]
 if "page" not in st.session_state:
     st.session_state.page = "home"
 
@@ -395,6 +406,75 @@ elif page == "professionals":
                         st.link_button("Contacter le responsable sur WhatsApp" if lang == "FR" else "Contact the person in charge on WhatsApp", wa(offer["contact_phone"], "Bonjour, j’ai trouvé votre offre de groupage sur EnvoyerSomething." if lang == "FR" else "Hello, I found your groupage offer on EnvoyerSomething."))
             except Exception as e:
                 st.error(("Le module professionnel nécessite la migration de la base de test. " if lang == "FR" else "The professional module requires the test database migration. ")+str(e))
+
+elif page == "admin":
+    st.markdown("## 🔐 Administration sécurisée" if lang == "FR" else "## 🔐 Secure administration")
+    if "admin_authenticated" not in st.session_state:
+        st.session_state.admin_authenticated = False
+    admin_password = st.secrets.get("ADMIN_PASSWORD", "")
+    if not admin_password:
+        st.error("Configurez ADMIN_PASSWORD dans les secrets Streamlit avant d’utiliser l’administration." if lang == "FR" else "Set ADMIN_PASSWORD in Streamlit secrets before using the admin area.")
+    elif not st.session_state.admin_authenticated:
+        with st.form("admin_login_form"):
+            entered_password = st.text_input("Mot de passe administrateur" if lang == "FR" else "Administrator password", type="password")
+            login = st.form_submit_button("Se connecter" if lang == "FR" else "Sign in", use_container_width=True)
+        if login:
+            import hmac
+            if hmac.compare_digest(entered_password, admin_password):
+                st.session_state.admin_authenticated = True
+                st.rerun()
+            else:
+                st.error("Mot de passe incorrect." if lang == "FR" else "Incorrect password.")
+    else:
+        top_a, top_b = st.columns([4,1])
+        with top_a:
+            st.success("Session administrateur active sur ce navigateur uniquement." if lang == "FR" else "Administrator session active in this browser session only.")
+        with top_b:
+            if st.button("Déconnexion" if lang == "FR" else "Log out", key="admin_logout"):
+                st.session_state.admin_authenticated = False
+                st.rerun()
+        st.caption("L’accès est vérifié côté serveur. Une connexion dans un navigateur n’ouvre pas l’administration dans les autres sessions." if lang == "FR" else "Access is checked server-side. Signing in in one browser does not unlock admin access in other sessions.")
+        st.markdown("### Offres professionnelles en attente" if lang == "FR" else "### Pending professional offers")
+        try:
+            offers = sb.table("envoyersomething_professional_groupage").select("*").eq("status","pending").order("created_at",desc=True).execute().data or []
+            if not offers:
+                st.info("Aucune offre en attente." if lang == "FR" else "No pending offers.")
+            for offer in offers:
+                with st.container(border=True):
+                    st.subheader(str(offer.get("company_name","")))
+                    st.write(str(offer.get("origin_country"))+" · "+str(offer.get("origin_city"))+" → "+str(offer.get("destination_country"))+" · "+str(offer.get("destination_city")))
+                    st.write(str(offer.get("contact_person",""))+" · "+str(offer.get("contact_phone","")))
+                    st.write(str(offer.get("price_per_kg"))+" "+str(offer.get("currency"))+"/kg · "+str(offer.get("available_capacity_kg"))+" kg")
+                    ac, rc = st.columns(2)
+                    with ac:
+                        if st.button("Approuver" if lang == "FR" else "Approve",key="approve_group_"+str(offer["id"]),use_container_width=True):
+                            sb.table("envoyersomething_professional_groupage").update({"status":"approved","updated_at":datetime.utcnow().isoformat()}).eq("id",offer["id"]).execute()
+                            sb.table("envoyersomething_admin_audit").insert({"action":"approve","entity":"professional_groupage","record_id":str(offer["id"]),"details":{"status":"approved"}}).execute()
+                            st.rerun()
+                    with rc:
+                        if st.button("Refuser" if lang == "FR" else "Reject",key="reject_group_"+str(offer["id"]),use_container_width=True):
+                            sb.table("envoyersomething_professional_groupage").update({"status":"rejected","updated_at":datetime.utcnow().isoformat()}).eq("id",offer["id"]).execute()
+                            sb.table("envoyersomething_admin_audit").insert({"action":"reject","entity":"professional_groupage","record_id":str(offer["id"]),"details":{"status":"rejected"}}).execute()
+                            st.rerun()
+        except Exception as e:
+            st.error("Erreur de chargement des offres : "+str(e))
+        for table, label in [("envoyersomething_parcels","Colis"),("envoyersomething_travellers","Voyageurs")]:
+            st.markdown("### "+(label+" — modération" if lang == "FR" else label+" — moderation"))
+            try:
+                rows = sb.table(table).select("id,name,phone,status,expires_on,created_at").order("created_at",desc=True).limit(50).execute().data or []
+                if not rows:
+                    st.info("Aucune annonce." if lang == "FR" else "No listings.")
+                for row in rows:
+                    with st.container(border=True):
+                        st.write(str(row.get("name",""))+" · "+str(row.get("phone",""))+" · "+str(row.get("status","")))
+                        target = "inactive" if row.get("status") == "active" else "active"
+                        action_label = ("Désactiver" if target == "inactive" else "Réactiver") if lang == "FR" else ("Deactivate" if target == "inactive" else "Reactivate")
+                        if st.button(action_label,key="moderate_"+table+"_"+str(row["id"])):
+                            sb.table(table).update({"status":target}).eq("id",row["id"]).execute()
+                            sb.table("envoyersomething_admin_audit").insert({"action":target,"entity":table,"record_id":str(row["id"]),"details":{"status":target}}).execute()
+                            st.rerun()
+            except Exception as e:
+                st.error("Erreur de modération : "+str(e))
 
 elif page == "sender":
     st.markdown(f'<div class="section">{t["sender"]}</div>',unsafe_allow_html=True)
