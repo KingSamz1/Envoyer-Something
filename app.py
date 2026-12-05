@@ -1,12 +1,15 @@
 import streamlit as st
 from supabase import create_client
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
+from uuid import uuid4
 from urllib.parse import quote
 import streamlit.components.v1 as components
 
 st.set_page_config(page_title="EnvoyerSomething", page_icon="✈️", layout="wide")
 SUPABASE_URL = st.secrets.get("SUPABASE_URL", "")
 SUPABASE_KEY = st.secrets.get("SUPABASE_SECRET_KEY", st.secrets.get("SUPABASE_KEY", ""))
+SUPABASE_PUBLISHABLE_KEY = st.secrets.get("SUPABASE_PUBLISHABLE_KEY", "")
+VERIFICATION_BUCKET = "traveller-verification-private"
 BUCKET = st.secrets.get("SUPABASE_BUCKET", "envoyersomething-parcel-photos")
 SUPPORT = "27718726504"
 
@@ -127,6 +130,48 @@ def contact_message(kind, message_language):
 
 def active(table):
     return sb.table(table).select("*").eq("status","active").gte("expires_on",date.today().isoformat()).order("created_at",desc=True).execute().data or []
+
+def allowed_admin_emails():
+    raw = st.secrets.get("ADMIN_EMAILS", "")
+    return {item.strip().lower() for item in raw.split(",") if item.strip()}
+
+def current_admin():
+    token = st.session_state.get("admin_access_token")
+    email_allowlist = allowed_admin_emails()
+    if not token or not SUPABASE_PUBLISHABLE_KEY or not email_allowlist:
+        return None
+    login_at = st.session_state.get("admin_login_at")
+    if not login_at or (datetime.utcnow() - login_at).total_seconds() > 2700:
+        for key in ("admin_access_token","admin_refresh_token","admin_user_id","admin_email","admin_login_at"):
+            st.session_state.pop(key, None)
+        return None
+    try:
+        auth_client = create_client(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+        user_response = auth_client.auth.get_user(token)
+        user = getattr(user_response, "user", None)
+        email = (getattr(user, "email", "") or "").lower()
+        if email not in email_allowlist:
+            return None
+        st.session_state.admin_email = email
+        st.session_state.admin_user_id = str(getattr(user, "id", "") or "")
+        return user
+    except Exception:
+        for key in ("admin_access_token","admin_refresh_token","admin_user_id","admin_email","admin_login_at"):
+            st.session_state.pop(key, None)
+        return None
+
+def upload_private_verification(path, data, mime):
+    if mime not in ("image/jpeg","image/png","image/webp","application/pdf"):
+        raise ValueError("Unsupported document format.")
+    if not data or len(data) > 8 * 1024 * 1024:
+        raise ValueError("Each verification file must be between 1 byte and 8 MB.")
+    sb.storage.from_(VERIFICATION_BUCKET).upload(path, data, {"content-type":mime,"upsert":"false"})
+
+def private_signed_url(path):
+    result = sb.storage.from_(VERIFICATION_BUCKET).create_signed_url(path, 120)
+    if isinstance(result, dict):
+        return result.get("signedURL") or result.get("signedUrl")
+    return getattr(result, "signed_url", None) or getattr(result, "signedURL", None)
 
 def valid_phone(value):
     return len("".join(ch for ch in value if ch.isdigit())) >= 9
@@ -409,31 +454,83 @@ elif page == "professionals":
 
 elif page == "admin":
     st.markdown("## 🔐 Administration sécurisée" if lang == "FR" else "## 🔐 Secure administration")
-    if "admin_authenticated" not in st.session_state:
-        st.session_state.admin_authenticated = False
-    admin_password = st.secrets.get("ADMIN_PASSWORD", "")
-    if not admin_password:
-        st.error("Configurez ADMIN_PASSWORD dans les secrets Streamlit avant d’utiliser l’administration." if lang == "FR" else "Set ADMIN_PASSWORD in Streamlit secrets before using the admin area.")
-    elif not st.session_state.admin_authenticated:
-        with st.form("admin_login_form"):
-            entered_password = st.text_input("Mot de passe administrateur" if lang == "FR" else "Administrator password", type="password")
-            login = st.form_submit_button("Se connecter" if lang == "FR" else "Sign in", use_container_width=True)
-        if login:
-            import hmac
-            if hmac.compare_digest(entered_password, admin_password):
-                st.session_state.admin_authenticated = True
-                st.rerun()
-            else:
-                st.error("Mot de passe incorrect." if lang == "FR" else "Incorrect password.")
+    admin_user = current_admin()
+    if admin_user is None:
+        if not SUPABASE_PUBLISHABLE_KEY:
+            st.error("Ajoutez SUPABASE_PUBLISHABLE_KEY aux secrets Streamlit." if lang == "FR" else "Add SUPABASE_PUBLISHABLE_KEY to Streamlit secrets.")
+        elif not allowed_admin_emails():
+            st.error("Ajoutez les adresses autorisées dans ADMIN_EMAILS (séparées par des virgules)." if lang == "FR" else "Add authorised email addresses to ADMIN_EMAILS (comma-separated).")
+        else:
+            with st.form("admin_login_form"):
+                admin_email_input=st.text_input("Adresse e-mail administrateur" if lang == "FR" else "Administrator email")
+                admin_password_input=st.text_input("Mot de passe" if lang == "FR" else "Password",type="password")
+                login=st.form_submit_button("Se connecter" if lang == "FR" else "Sign in",use_container_width=True)
+            if login:
+                if admin_email_input.strip().lower() not in allowed_admin_emails():
+                    st.error("Cette adresse e-mail n’est pas autorisée." if lang == "FR" else "This email address is not authorised.")
+                else:
+                    try:
+                        auth_client=create_client(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY)
+                        auth_result=auth_client.auth.sign_in_with_password({"email":admin_email_input.strip(),"password":admin_password_input})
+                        session=auth_result.session
+                        if not session:
+                            raise ValueError("Authentication did not return a session.")
+                        st.session_state.admin_access_token=session.access_token
+                        st.session_state.admin_refresh_token=session.refresh_token
+                        st.session_state.admin_login_at=datetime.utcnow()
+                        admin_user=current_admin()
+                        if admin_user is None:
+                            raise ValueError("This account is not authorised for administration.")
+                        st.rerun()
+                    except Exception:
+                        for key in ("admin_access_token","admin_refresh_token","admin_user_id","admin_email","admin_login_at"):
+                            st.session_state.pop(key,None)
+                        st.error("Connexion refusée. Vérifiez le compte Auth et les identifiants." if lang == "FR" else "Sign-in failed. Check the Auth account and credentials.")
     else:
-        top_a, top_b = st.columns([4,1])
+        top_a,top_b=st.columns([4,1])
         with top_a:
-            st.success("Session administrateur active sur ce navigateur uniquement." if lang == "FR" else "Administrator session active in this browser session only.")
+            st.success(("Connecté : "+str(st.session_state.get("admin_email",""))+" · session privée de 45 minutes") if lang=="FR" else ("Signed in: "+str(st.session_state.get("admin_email",""))+" · private 45-minute session"))
         with top_b:
-            if st.button("Déconnexion" if lang == "FR" else "Log out", key="admin_logout"):
-                st.session_state.admin_authenticated = False
+            if st.button("Déconnexion" if lang=="FR" else "Log out",key="admin_logout"):
+                for key in ("admin_access_token","admin_refresh_token","admin_user_id","admin_email","admin_login_at"):
+                    st.session_state.pop(key,None)
                 st.rerun()
-        st.caption("L’accès est vérifié côté serveur. Une connexion dans un navigateur n’ouvre pas l’administration dans les autres sessions." if lang == "FR" else "Access is checked server-side. Signing in in one browser does not unlock admin access in other sessions.")
+        st.caption("L’accès est authentifié par Supabase Auth et limité aux e-mails autorisés dans les secrets du serveur. Chaque navigateur possède sa propre session." if lang=="FR" else "Access is authenticated by Supabase Auth and limited to emails authorised in server secrets. Each browser has its own session.")
+        st.markdown("### Vérifications des voyageurs" if lang=="FR" else "### Traveller verification reviews")
+        try:
+            verifications=sb.table("envoyersomething_traveller_verifications").select("*").order("submitted_at",desc=True).limit(100).execute().data or []
+            if not verifications:
+                st.info("Aucun dossier de vérification." if lang=="FR" else "No verification submissions.")
+            for verification in verifications:
+                listing=sb.table("envoyersomething_travellers").select("id,name,phone,origin_country,origin_city,destination_country,destination_city,travel_date,status").eq("id",verification["traveller_listing_id"]).maybe_single().execute().data
+                with st.container(border=True):
+                    st.subheader((listing or {}).get("name","Traveller listing"))
+                    st.write(str(verification.get("document_type"))+" · "+str((listing or {}).get("travel_date","")))
+                    st.write("Proche : "+str(verification.get("next_of_kin_name"))+" · "+str(verification.get("next_of_kin_phone")))
+                    st.caption("Les contrôles automatiques vérifient la présence, le format et la taille des fichiers. Ils ne confirment pas l’authenticité du document ni l’identité du titulaire." if lang=="FR" else "Automatic checks validate file presence, format and size. They do not confirm document authenticity or the holder's identity.")
+                    doc_url=private_signed_url(verification["document_object_path"])
+                    photo_url=private_signed_url(verification["profile_photo_object_path"])
+                    link_a,link_b=st.columns(2)
+                    with link_a:
+                        if doc_url: st.link_button("Ouvrir le document privé" if lang=="FR" else "Open private document",doc_url,use_container_width=True)
+                    with link_b:
+                        if photo_url: st.link_button("Ouvrir la photo de profil" if lang=="FR" else "Open profile photo",photo_url,use_container_width=True)
+                    st.caption("Statut : "+str(verification.get("status"))+" · Conservation jusqu’au "+str(verification.get("retention_until")))
+                    note=st.text_input("Note interne (facultatif)" if lang=="FR" else "Internal review note (optional)",key="verification_note_"+str(verification["id"]))
+                    va,vr=st.columns(2)
+                    with va:
+                        if st.button("Marquer comme examiné" if lang=="FR" else "Mark documents reviewed",key="review_verification_"+str(verification["id"]),use_container_width=True):
+                            sb.table("envoyersomething_traveller_verifications").update({"status":"reviewed","reviewed_at":datetime.utcnow().isoformat(),"reviewed_by":st.session_state.admin_user_id,"review_note":note.strip() or None}).eq("id",verification["id"]).execute()
+                            sb.table("envoyersomething_admin_audit").insert({"action":"documents_reviewed","entity":"traveller_verification","record_id":str(verification["id"]),"details":{"listing_id":str(verification["traveller_listing_id"])}}).execute()
+                            st.rerun()
+                    with vr:
+                        if st.button("Rejeter et désactiver l’annonce" if lang=="FR" else "Reject and deactivate listing",key="reject_verification_"+str(verification["id"]),use_container_width=True):
+                            sb.table("envoyersomething_traveller_verifications").update({"status":"rejected","reviewed_at":datetime.utcnow().isoformat(),"reviewed_by":st.session_state.admin_user_id,"review_note":note.strip() or None}).eq("id",verification["id"]).execute()
+                            sb.table("envoyersomething_travellers").update({"status":"inactive"}).eq("id",verification["traveller_listing_id"]).execute()
+                            sb.table("envoyersomething_admin_audit").insert({"action":"verification_rejected","entity":"traveller_verification","record_id":str(verification["id"]),"details":{"listing_id":str(verification["traveller_listing_id"])}}).execute()
+                            st.rerun()
+        except Exception as e:
+            st.error(("Erreur de chargement des vérifications : " if lang=="FR" else "Could not load verification records: ")+str(e))
         st.markdown("### Offres professionnelles en attente" if lang == "FR" else "### Pending professional offers")
         try:
             offers = sb.table("envoyersomething_professional_groupage").select("*").eq("status","pending").order("created_at",desc=True).execute().data or []
@@ -523,7 +620,7 @@ elif page == "sender":
 
 elif page == "carrier":
     st.markdown(f'<div class="section">{t["carrier"]}</div>',unsafe_allow_html=True)
-
+    st.info("Les pièces sont privées et accessibles uniquement à l’équipe autorisée pour les contrôles et litiges. Aucune pièce d’identité ni information du proche ne sera affichée aux expéditeurs." if lang == "FR" else "Documents are private and accessible only to authorised staff for checks and disputes. Identity documents and next-of-kin details are never shown to parcel senders.")
     name=st.text_input(t["name"])
     phone=st.text_input(t["phone"],placeholder="+241... / +33... / +27...")
     origin,destination,origin_city,destination_city=select_route("traveller")
@@ -533,28 +630,79 @@ elif page == "carrier":
     rate=optional_positive_number(t["rate"],"traveller_rate","e.g. 10")
     currency=currency_for(origin)
     st.info(t["listing_currency"]+": "+currency)
-    consent=st.checkbox(t["consent"])
+    st.markdown("### Pièce de voyage / Travel document" if lang == "FR" else "### Travel document")
+    doc_labels = {
+        "Passeport / Passport":"passport",
+        "Carte nationale d’identité / National ID":"national_id",
+        "Document de voyage délivré par une ambassade / Embassy travel document":"embassy_travel_document"
+    }
+    doc_label = st.selectbox("Type de document" if lang == "FR" else "Document type", list(doc_labels.keys()))
+    doc_camera = st.camera_input("Photographiez votre document avec votre téléphone (facultatif si vous téléversez un PDF)" if lang == "FR" else "Take a photo of your document with your phone (optional if uploading a PDF)", key="traveller_document_camera")
+    doc_upload = st.file_uploader("Ou téléversez une photo/PDF du document" if lang == "FR" else "Or upload a document photo/PDF",type=["jpg","jpeg","png","webp","pdf"],key="traveller_document_upload")
+    st.markdown("### Photo de profil" if lang == "FR" else "### Profile photo")
+    profile_photo = st.camera_input("Prenez une photo claire directement avec la caméra de votre téléphone" if lang == "FR" else "Take a clear photo directly with your phone camera",key="traveller_profile_camera")
+    st.markdown("### Personne à contacter en cas d’urgence" if lang == "FR" else "### Emergency next of kin")
+    next_of_kin_name = st.text_input("Nom complet du proche" if lang == "FR" else "Next-of-kin full name",key="traveller_kin_name")
+    next_of_kin_phone = st.text_input("Téléphone du proche" if lang == "FR" else "Next-of-kin phone number",key="traveller_kin_phone")
+    st.caption("Les documents seront conservés pendant 30 jours après la date prévue du voyage, sauf en cas de litige signalé." if lang == "FR" else "Documents are retained for 30 days after the scheduled travel date unless a dispute is recorded.")
+    consent=st.checkbox(("Je confirme que les informations sont exactes et consens au traitement sécurisé de ces documents pour la sécurité et la gestion des litiges." if lang == "FR" else "I confirm the information is accurate and consent to secure processing of these documents for safety and dispute handling."),key="traveller_verification_consent")
     submit=st.button(t["publish"],use_container_width=True,type="primary")
     if submit:
-        if not all([name.strip(),valid_phone(phone),consent,origin_city,destination_city]) or capacity == -1 or rate == -1:
-            st.error(t["required"])
+        doc_file = doc_camera if doc_camera is not None else doc_upload
+        doc_data = doc_file.getvalue() if doc_file is not None else None
+        doc_mime = ("image/jpeg" if doc_camera is not None else getattr(doc_upload,"type","")) if doc_file is not None else ""
+        profile_data = profile_photo.getvalue() if profile_photo is not None else None
+        profile_mime = getattr(profile_photo,"type","image/jpeg") if profile_photo is not None else ""
+        if not all([name.strip(),valid_phone(phone),consent,origin_city,destination_city,next_of_kin_name.strip(),valid_phone(next_of_kin_phone)]) or capacity == -1 or rate == -1 or not doc_data or not profile_data:
+            st.error("Complétez les champs, fournissez le document et la photo prise par caméra, puis acceptez le consentement." if lang == "FR" else "Complete all fields, provide the document and camera photo, and accept the consent.")
+        elif len(doc_data)>8*1024*1024 or len(profile_data)>8*1024*1024:
+            st.error("Chaque fichier doit faire 8 Mo maximum." if lang == "FR" else "Each file must be 8 MB or smaller.")
         elif travel_date<date.today():
             st.error(t["select_dates"])
         elif not route_active(origin,destination):
             st.error(t["route_error"])
         else:
+            uploaded_paths=[]
+            traveller_id=None
             try:
-                result=sb.table("envoyersomething_travellers").insert({
+                if doc_mime not in ("image/jpeg","image/png","image/webp","application/pdf") or profile_mime not in ("image/jpeg","image/png","image/webp"):
+                    raise ValueError("Unsupported file format.")
+                traveller_result=sb.table("envoyersomething_travellers").insert({
                     "name":name.strip(),"phone":phone.strip(),"capacity_kg":capacity,"destination":destination,
                     "origin_country":origin,"origin_city":origin_city.strip(),"destination_country":destination,
                     "destination_city":destination_city.strip(),"travel_date":travel_date.isoformat(),
                     "travel_time":travel_time.strftime("%H:%M") if travel_time else None,"rate_per_kg":rate,
                     "currency":currency,"expires_on":travel_date.isoformat(),"status":"active"
                 }).execute()
-                st.success(t["success"])
-                st.info("Listing reference: "+str(result.data[0]["id"]))
+                traveller_id=traveller_result.data[0]["id"]
+                verification_id=str(uuid4())
+                doc_ext = "pdf" if doc_mime=="application/pdf" else ("jpg" if doc_mime=="image/jpeg" else doc_mime.split("/")[-1])
+                profile_ext = "jpg" if profile_mime=="image/jpeg" else profile_mime.split("/")[-1]
+                doc_path=f"travellers/{traveller_id}/{verification_id}/travel-document.{doc_ext}"
+                profile_path=f"travellers/{traveller_id}/{verification_id}/profile-photo.{profile_ext}"
+                upload_private_verification(doc_path,doc_data,doc_mime)
+                uploaded_paths.append(doc_path)
+                upload_private_verification(profile_path,profile_data,profile_mime)
+                uploaded_paths.append(profile_path)
+                checks={"document_present":True,"document_type_selected":True,"document_format_allowed":True,"document_size_within_limit":True,"profile_photo_captured":True,"profile_photo_format_allowed":True,"next_of_kin_complete":True,"consent_recorded":True,"identity_authentication":"not_performed"}
+                sb.table("envoyersomething_traveller_verifications").insert({
+                    "traveller_listing_id":traveller_id,"document_type":doc_labels[doc_label],
+                    "document_object_path":doc_path,"document_mime_type":doc_mime,"document_size_bytes":len(doc_data),
+                    "profile_photo_object_path":profile_path,"profile_photo_mime_type":profile_mime,"profile_photo_size_bytes":len(profile_data),
+                    "next_of_kin_name":next_of_kin_name.strip(),"next_of_kin_phone":next_of_kin_phone.strip(),
+                    "status":"submitted","automatic_checks":checks,"consent_at":datetime.utcnow().isoformat(),
+                    "retention_until":(travel_date+timedelta(days=30)).isoformat()
+                }).execute()
+                st.success("Votre annonce a été publiée. Vos documents ont été reçus et les contrôles automatiques de complétude ont réussi. Cela ne constitue pas une authentification officielle de votre identité." if lang == "FR" else "Your listing has been published. Your documents were received and automatic completeness checks passed. This is not official identity authentication.")
+                st.info("Référence de l’annonce : "+str(traveller_id))
             except Exception as e:
-                st.error("Could not publish: "+str(e))
+                if uploaded_paths:
+                    try: sb.storage.from_(VERIFICATION_BUCKET).remove(uploaded_paths)
+                    except Exception: pass
+                if traveller_id:
+                    try: sb.table("envoyersomething_travellers").delete().eq("id",traveller_id).execute()
+                    except Exception: pass
+                st.error(("Impossible de publier l’annonce et les documents. Vérifiez la configuration du stockage privé. Détail : " if lang == "FR" else "Could not publish the listing and documents. Check private storage configuration. Details: ")+str(e))
 
 elif page == "find_carrier":
     st.markdown(f'<div class="section">{t["find_carrier"]}</div>',unsafe_allow_html=True)
