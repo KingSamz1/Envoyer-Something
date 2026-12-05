@@ -177,7 +177,7 @@ def cleanup():
         pass
 cleanup()
 
-keys = ["home","sender","carrier","how","ads"]
+keys = ["home","sender","carrier","professionals","how","ads"]
 if "page" not in st.session_state:
     st.session_state.page = "home"
 
@@ -223,6 +223,10 @@ if page == "home":
         if st.button("✈️ Voyageurs avec kilos disponibles cette semaine" if lang == "FR" else "✈️ Travellers with Available Kilos This Week",key="home_weekly_travellers",use_container_width=True):
             navigate_to("weekly_travellers")
             st.rerun()
+
+    if st.button("🚚 Professionnels du transport · Expédition professionnelle & Groupage" if lang == "FR" else "🚚 Professional transport · Professional shipping & Groupage",key="home_professionals",use_container_width=True):
+        navigate_to("professionals")
+        st.rerun()
 
     st.markdown("---")
     specific_a,specific_b=st.columns(2)
@@ -312,6 +316,85 @@ elif page == "weekly_travellers":
                 st.write(t["available"]+": "+(str(r.get("capacity_kg"))+" kg" if r.get("capacity_kg") is not None else ("Non précisée" if lang=="FR" else "Not specified")))
                 st.write(t["price"]+": "+(format_currency(r["currency"],float(r["rate_per_kg"]))+"/kg" if r.get("rate_per_kg") is not None else ("À convenir" if lang=="FR" else "Contact traveller")))
                 st.link_button(t["contact"],wa(r["phone"],contact_message("traveller",message_language)),key="weekly_traveller_contact_"+str(r.get("id")))
+
+elif page == "professionals":
+    st.markdown("## 🚚 Professionnels du transport" if lang == "FR" else "## 🚚 Professional transport companies")
+    st.markdown("### Expédition professionnelle & Groupage" if lang == "FR" else "### Professional shipping & Groupage")
+    st.write("Regroupez les colis de plusieurs clients pour réduire les frais d’expédition." if lang == "FR" else "Combine parcels from several customers to reduce shipping costs.")
+    st.caption("Les entreprises peuvent publier leurs services de groupage sur les quatre trajets actifs. Les annonces restent en attente d’approbation avant leur publication." if lang == "FR" else "Companies can publish groupage services on the four active routes. Listings remain pending approval before publication.")
+    tab_list, tab_search = st.tabs(["Publier une offre" if lang == "FR" else "Publish an offer", "Trouver un transporteur" if lang == "FR" else "Find a logistics company"])
+    with tab_list:
+        with st.form("professional_groupage_form"):
+            company = st.text_input("Nom de l’entreprise" if lang == "FR" else "Company name")
+            contact_person = st.text_input("Personne responsable" if lang == "FR" else "Person in charge")
+            company_phone = st.text_input("Téléphone / WhatsApp direct" if lang == "FR" else "Direct phone / WhatsApp", placeholder="+241... / +33... / +27...")
+            company_email = st.text_input("E-mail professionnel (facultatif)" if lang == "FR" else "Business email (optional)")
+            p_origin,p_destination,p_origin_city,p_destination_city = select_route("professional_groupage")
+            service_type = st.selectbox("Mode de transport" if lang == "FR" else "Transport mode", ["Aérien","Routier","Maritime","Multimodal","Autre"] if lang == "FR" else ["Air freight","Road freight","Sea freight","Multimodal","Other"])
+            p_currency = currency_for(p_origin)
+            p_price = st.number_input(("Tarif indicatif par kg ("+p_currency+")" if lang == "FR" else "Indicative price per kg ("+p_currency+")"), min_value=0.0, step=0.5)
+            p_min_kg = st.number_input("Poids minimum facturable (kg)" if lang == "FR" else "Minimum chargeable weight (kg)", min_value=0.0, step=0.5)
+            p_capacity = st.number_input("Capacité disponible par départ (kg)" if lang == "FR" else "Available capacity per dispatch (kg)", min_value=0.0, step=5.0)
+            p_frequency = st.number_input("Nombre de départs par semaine" if lang == "FR" else "Departures per week", min_value=1, max_value=7, value=1, step=1)
+            p_days = st.multiselect("Jours habituels de départ" if lang == "FR" else "Usual dispatch days", ["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"] if lang == "FR" else ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"])
+            p_next = st.date_input("Prochain départ (facultatif)" if lang == "FR" else "Next dispatch (optional)", value=None)
+            p_transit = st.text_input("Délai de livraison estimé" if lang == "FR" else "Estimated transit time", placeholder="Ex. 5 à 8 jours / e.g. 5–8 days")
+            p_delivery = st.selectbox("Service de collecte / livraison" if lang == "FR" else "Collection / delivery service", ["Dépôt en agence","Retrait à l’entrepôt","Porte-à-porte","Selon accord"] if lang == "FR" else ["Agency drop-off","Warehouse collection","Door-to-door","By arrangement"])
+            p_description = st.text_area("Détails, conditions et restrictions" if lang == "FR" else "Details, terms and restrictions")
+            p_consent = st.checkbox("J’autorise EnvoyerSomething à afficher les coordonnées professionnelles fournies." if lang == "FR" else "I authorise EnvoyerSomething to display the business contact details supplied.")
+            p_submit = st.form_submit_button("Soumettre l’entreprise pour approbation" if lang == "FR" else "Submit company for approval", use_container_width=True)
+        if p_submit:
+            if not all([company.strip(), contact_person.strip(), valid_phone(company_phone), p_origin_city.strip(), p_destination_city.strip(), p_consent, p_days]) or p_price <= 0 or p_capacity <= 0:
+                st.error("Veuillez remplir les champs obligatoires, indiquer un tarif et une capacité, puis choisir les jours de départ." if lang == "FR" else "Complete the required fields, enter a price and capacity, and select dispatch days.")
+            elif not route_active(p_origin,p_destination):
+                st.error(t["route_error"])
+            else:
+                try:
+                    payload = {
+                        "company_name": company.strip(), "contact_person": contact_person.strip(),
+                        "contact_phone": company_phone.strip(), "contact_email": company_email.strip() or None,
+                        "origin_country": p_origin, "destination_country": p_destination,
+                        "origin_city": p_origin_city.strip(), "destination_city": p_destination_city.strip(),
+                        "transport_mode": service_type, "price_per_kg": p_price, "currency": p_currency,
+                        "minimum_chargeable_kg": p_min_kg or None, "available_capacity_kg": p_capacity,
+                        "departures_per_week": p_frequency, "dispatch_days": p_days,
+                        "next_dispatch_date": p_next.isoformat() if p_next else None,
+                        "estimated_transit_time": p_transit.strip() or None, "delivery_service": p_delivery,
+                        "description": p_description.strip() or None, "status": "pending"
+                    }
+                    sb.table("envoyersomething_professional_groupage").insert(payload).execute()
+                    st.success("Votre entreprise a été soumise. L’annonce sera visible après approbation par EnvoyerSomething." if lang == "FR" else "Your company has been submitted. The listing will become visible after EnvoyerSomething approval.")
+                except Exception as e:
+                    st.error(("Impossible d’enregistrer l’offre. Vérifiez que la migration de la base de test a été appliquée. Détail : " if lang == "FR" else "Could not save the offer. Check that the test database migration has been applied. Details: ")+str(e))
+    with tab_search:
+        p_origin,p_destination,_,_ = select_route("professional_search")
+        p_mode = st.selectbox("Mode de transport" if lang == "FR" else "Transport mode", ["Tous","Aérien","Routier","Maritime","Multimodal","Autre"] if lang == "FR" else ["All","Air freight","Road freight","Sea freight","Multimodal","Other"])
+        if st.button("Rechercher les professionnels" if lang == "FR" else "Search logistics companies", key="professional_search_go", type="primary", use_container_width=True):
+            try:
+                query = sb.table("envoyersomething_professional_groupage").select("*").eq("status","approved").eq("origin_country",p_origin).eq("destination_country",p_destination).order("created_at",desc=True)
+                if p_mode not in (["Tous"] if lang == "FR" else ["All"]):
+                    query = query.eq("transport_mode",p_mode)
+                offers = query.execute().data or []
+                st.markdown(("### Offres approuvées (" if lang == "FR" else "### Approved offers (")+str(len(offers))+")")
+                if not offers:
+                    st.info("Aucune offre professionnelle approuvée pour ce trajet." if lang == "FR" else "No approved professional offers for this route yet.")
+                for offer in offers:
+                    with st.container(border=True):
+                        st.subheader("🚚 "+str(offer.get("company_name","")))
+                        st.write(f'{flag(p_origin)} {offer.get("origin_city","")} → {flag(p_destination)} {offer.get("destination_city","")}')
+                        st.write(("Mode : " if lang == "FR" else "Mode: ")+str(offer.get("transport_mode","")))
+                        st.write(("Tarif indicatif : " if lang == "FR" else "Indicative price: ")+format_currency(offer.get("currency",p_currency),float(offer.get("price_per_kg") or 0))+"/kg")
+                        st.write(("Capacité par départ : " if lang == "FR" else "Capacity per dispatch: ")+str(offer.get("available_capacity_kg","—"))+" kg")
+                        st.write(("Départs : " if lang == "FR" else "Departures: ")+str(offer.get("departures_per_week","—"))+(" fois/semaine" if lang == "FR" else " times/week"))
+                        st.write(("Jours : " if lang == "FR" else "Days: ")+", ".join(offer.get("dispatch_days") or []))
+                        if offer.get("next_dispatch_date"): st.write(("Prochain départ : " if lang == "FR" else "Next dispatch: ")+str(offer["next_dispatch_date"]))
+                        if offer.get("estimated_transit_time"): st.write(("Délai estimé : " if lang == "FR" else "Estimated transit: ")+str(offer["estimated_transit_time"]))
+                        if offer.get("delivery_service"): st.write(("Livraison : " if lang == "FR" else "Delivery: ")+str(offer["delivery_service"]))
+                        if offer.get("description"): st.write(offer["description"])
+                        if offer.get("contact_person"): st.caption(("Contact : " if lang == "FR" else "Contact: ")+str(offer["contact_person"]))
+                        st.link_button("Contacter le responsable sur WhatsApp" if lang == "FR" else "Contact the person in charge on WhatsApp", wa(offer["contact_phone"], "Bonjour, j’ai trouvé votre offre de groupage sur EnvoyerSomething." if lang == "FR" else "Hello, I found your groupage offer on EnvoyerSomething."))
+            except Exception as e:
+                st.error(("Le module professionnel nécessite la migration de la base de test. " if lang == "FR" else "The professional module requires the test database migration. ")+str(e))
 
 elif page == "sender":
     st.markdown(f'<div class="section">{t["sender"]}</div>',unsafe_allow_html=True)
