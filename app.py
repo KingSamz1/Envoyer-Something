@@ -167,10 +167,10 @@ def select_route(prefix):
     c1,c2 = st.columns(2)
     with c1:
         available_origins = list(dict.fromkeys(route[0] for route in ACTIVE_ROUTES))
-        origin = st.selectbox(t["origin"], available_origins, format_func=lambda x:f'{flag(x)} {country_name(x)}', key=prefix+"_origin", on_change=reset_origin_cities, args=(prefix,))
+        origin = st.selectbox(t["origin"], available_origins, format_func=lambda x:f'{flag(x)} {country_name(x)}', key=prefix+"_origin")
     with c2:
         available_destinations = [destination for route_origin, destination in ACTIVE_ROUTES if route_origin == origin]
-        destination = st.selectbox(t["destination"], available_destinations, format_func=lambda x:f'{flag(x)} {country_name(x)}', key=prefix+"_destination_"+origin, on_change=reset_destination_cities, args=(prefix,))
+        destination = st.selectbox(t["destination"], available_destinations, format_func=lambda x:f'{flag(x)} {country_name(x)}', key=prefix+"_destination_"+origin)
     c3,c4 = st.columns(2)
     with c3: origin_city = city_selector(origin,t["origin_city"],prefix+"_origin_city_"+origin)
     with c4: destination_city = city_selector(destination,t["destination_city"],prefix+"_destination_city_"+destination)
