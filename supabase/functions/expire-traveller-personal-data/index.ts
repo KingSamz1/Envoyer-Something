@@ -15,11 +15,14 @@ Deno.serve(async (req: Request) => {
   }
 
   const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  const body = await req.json().catch(() => ({}));
+  const testMode = body?.test_mode === true;
   const today = new Date().toISOString().slice(0, 10);
   const { data: due, error: queryError } = await supabase
     .from("envoyersomething_traveller_verifications")
-    .select("id,traveller_listing_id,document_object_path,profile_photo_object_path,retention_until,dispute_hold")
-    .lt("retention_until", today).eq("dispute_hold", false).limit(100);
+    .select("id,traveller_listing_id,document_object_path,profile_photo_object_path,retention_until,dispute_hold,retention_test_record")
+    .lt("retention_until", today).eq("dispute_hold", false)
+    .eq("retention_test_record", testMode).limit(100);
 
   if (queryError) {
     console.error("Could not load retention candidates", queryError);
@@ -33,21 +36,25 @@ Deno.serve(async (req: Request) => {
   for (const record of due ?? []) {
     const { data: current, error: checkError } = await supabase
       .from("envoyersomething_traveller_verifications")
-      .select("id,traveller_listing_id,document_object_path,profile_photo_object_path,retention_until,dispute_hold")
+      .select("id,traveller_listing_id,document_object_path,profile_photo_object_path,retention_until,dispute_hold,retention_test_record")
       .eq("id", record.id).maybeSingle();
 
-    if (checkError || !current || current.dispute_hold || current.retention_until >= today) {
+    if (checkError || !current || current.dispute_hold || current.retention_until >= today || current.retention_test_record !== testMode) {
       heldOrFailed++;
       continue;
     }
 
     const paths = [current.document_object_path, current.profile_photo_object_path].filter(Boolean);
-    const { error: storageError } = await supabase.storage.from(BUCKET).remove(paths);
-    if (storageError) {
-      heldOrFailed++;
-      failures.push(String(current.id));
-      console.error("Private document deletion failed; database record retained", current.id, storageError);
-      continue;
+    // Test fixtures deliberately contain no uploaded identity files. Never
+    // touch Storage in test mode; only real records can remove real objects.
+    if (!testMode) {
+      const { error: storageError } = await supabase.storage.from(BUCKET).remove(paths);
+      if (storageError) {
+        heldOrFailed++;
+        failures.push(String(current.id));
+        console.error("Private document deletion failed; database record retained", current.id, storageError);
+        continue;
+      }
     }
 
     const { count: ackCount, error: ackError } = await supabase
@@ -77,6 +84,7 @@ Deno.serve(async (req: Request) => {
       retention_until: current.retention_until,
       document_objects_deleted: paths.length,
       acknowledgement_rows_deleted: ackCount ?? 0,
+      is_test_run: testMode,
     });
 
     if (auditError) {
@@ -86,7 +94,7 @@ Deno.serve(async (req: Request) => {
     deleted++;
   }
 
-  return new Response(JSON.stringify({ checked: due?.length ?? 0, deleted, held_or_failed: heldOrFailed, audit_failures: failures.length }), {
+  return new Response(JSON.stringify({ mode: testMode ? "test" : "scheduled", checked: due?.length ?? 0, deleted, held_or_failed: heldOrFailed, audit_failures: failures.length }), {
     status: 200, headers: { "Content-Type": "application/json" },
   });
 });
