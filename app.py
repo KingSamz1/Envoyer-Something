@@ -689,8 +689,18 @@ elif page == "admin":
                     st.write(str(verification.get("document_type"))+" · "+str((listing or {}).get("travel_date","")))
                     st.write("Proche : "+str(verification.get("next_of_kin_name"))+" · "+str(verification.get("next_of_kin_phone")))
                     st.caption("Les contrôles automatiques vérifient la présence, le format et la taille des fichiers. Ils ne confirment pas l’authenticité du document ni l’identité du titulaire." if lang=="FR" else "Automatic checks validate file presence, format and size. They do not confirm document authenticity or the holder's identity.")
-                    doc_url=private_signed_url(verification["document_object_path"])
-                    photo_url=private_signed_url(verification["profile_photo_object_path"])
+                    doc_url = photo_url = None
+                    if verification.get("retention_test_record"):
+                        st.info("Dossier fictif de test — aucun fichier réel n’est associé." if lang=="FR" else "Synthetic test record — no real files are attached.")
+                    else:
+                        try:
+                            doc_url=private_signed_url(verification["document_object_path"])
+                        except Exception as file_error:
+                            st.warning(("Document privé indisponible : " if lang=="FR" else "Private document unavailable: ")+str(file_error))
+                        try:
+                            photo_url=private_signed_url(verification["profile_photo_object_path"])
+                        except Exception as file_error:
+                            st.warning(("Photo privée indisponible : " if lang=="FR" else "Private photo unavailable: ")+str(file_error))
                     link_a,link_b=st.columns(2)
                     with link_a:
                         if doc_url: st.link_button("Ouvrir le document privé" if lang=="FR" else "Open private document",doc_url,use_container_width=True)
